@@ -12,6 +12,7 @@ A resposta em texto deve continuar aparecendo normalmente e de forma independent
 
 A árvore atual do projeto é esta:
 
+```text
 nexo/
 ├── frontend/
 │   ├── src/
@@ -34,7 +35,6 @@ nexo/
 │   │   │   └── tts.ts
 │   │   ├── App.tsx
 │   │   └── main.tsx
-│   ├── .env.example
 │   └── package.json
 ├── backend/
 │   ├── src/
@@ -55,24 +55,26 @@ nexo/
 │   │   ├── azureSpeechService.test.ts
 │   │   ├── speechTextService.test.ts
 │   │   └── ttsRoutes.test.ts
-│   ├── .env
-│   ├── .env.example
 │   └── package.json
 ├── docs/
 ├── scripts/
 │   └── criar_estrutura_nexo.py
+├── .env
+├── .env.example
 ├── .gitignore
 └── README.md
+```
 
 Regras sobre a estrutura:
 
 - Não renomeie, mova ou reorganize essas pastas e arquivos.
 - Não crie uma estrutura paralela para a funcionalidade de voz.
+- O `.env` e o `.env.example` ficam somente na raiz do projeto. Não crie arquivos de ambiente dentro de `frontend/` ou `backend/`.
 - Implemente cada responsabilidade no arquivo indicado abaixo.
 - Só crie arquivos novos se forem indispensáveis para a stack funcionar, como arquivos de configuração do TypeScript, do bundler ou o HTML de entrada do frontend. Coloque-os no local convencional de `frontend/` ou `backend/` e justifique no resumo final.
 - Se criar ou remover arquivos da estrutura, atualize também `scripts/criar_estrutura_nexo.py` para o gerador continuar reproduzindo a árvore atual. Teste o gerador somente em uma pasta temporária; nunca execute-o com `--force` na raiz do repositório.
 - Preserve alterações não commitadas já existentes. Não reverta trabalho do usuário.
-- Não leia nem imprima valores reais de `backend/.env`. Use `backend/.env.example` para conhecer os nomes das variáveis.
+- Não leia nem imprima valores reais do `.env` da raiz. Use `.env.example` para conhecer os nomes das variáveis.
 
 ## Fora do escopo
 
@@ -89,7 +91,7 @@ Nesta tarefa, não implemente:
 Antes de alterar qualquer arquivo:
 
 1. Verifique o estado do Git.
-2. Leia o README, os dois `package.json`, os arquivos de configuração existentes e os arquivos da árvore acima.
+2. Leia o README, os dois `package.json`, `.env.example`, os arquivos de configuração existentes e os arquivos da árvore acima.
 3. Identifique:
    - framework e dependências já definidos no frontend e no backend;
    - se os arquivos contêm implementação real ou apenas comentários TODO;
@@ -97,7 +99,7 @@ Antes de alterar qualquer arquivo:
    - se a resposta do assistente chega de uma vez ou por streaming;
    - como mensagens são identificadas e como o fim de uma resposta é detectado;
    - convenções atuais de rotas, erros, estado, estilos e testes;
-   - variáveis já documentadas em `frontend/.env.example` e `backend/.env.example`.
+   - variáveis já documentadas no `.env.example` da raiz.
 4. Se o frontend ainda não tiver framework definido, use React + Vite + TypeScript, coerente com os arquivos `.tsx`. Se o backend ainda não tiver framework definido, use Node.js + Express + TypeScript. Se já houver outra stack definida, siga a existente.
 5. Se o fluxo de chat ainda estiver apenas como TODO, implemente somente o mínimo necessário para a resposta completa do assistente chegar à interface e disparar o TTS, sem trocar o provedor de IA nem inventar uma integração nova com modelo.
 
@@ -120,16 +122,16 @@ Depois dessa análise, implemente a funcionalidade sem esperar aprovação, salv
 - `frontend/src/components/chat/MessageInput.tsx`: envio de novas mensagens. Ao enviar, qualquer áudio atual deve ser cancelado.
 - `frontend/src/App.tsx`: conexão entre `useChat` e `useTextToSpeech`, disparando a leitura somente quando uma nova resposta do assistente estiver completa e a leitura estiver ativada.
 - `frontend/src/main.tsx`: inicialização da aplicação, sem lógica de TTS.
-- `frontend/.env.example`: somente variáveis públicas do frontend, como `VITE_API_URL`. Nunca coloque chave da Azure aqui.
 - `frontend/package.json`: dependências e scripts do frontend.
+- O frontend não deve ler o `.env` da raiz, pois ele contém a chave da Azure. Para falar com o backend em desenvolvimento, prefira URLs relativas `/api` com proxy do Vite para o backend, ou o mecanismo de configuração pública já existente no projeto, sem expor segredos.
 
 ### Backend
 
-- `backend/src/config/env.ts`: leitura e validação das variáveis de ambiente do backend, incluindo porta e configurações da Azure. A ausência das credenciais da Azure não deve impedir o backend e o chat em texto de iniciarem; ela deve apenas marcar o TTS como não configurado.
+- `backend/src/config/env.ts`: leitura e validação das variáveis do `.env` da raiz do projeto. O caminho do arquivo deve ser resolvido a partir da estrutura do projeto, sem depender da pasta de onde o servidor foi iniciado. A ausência das credenciais da Azure não deve impedir o backend e o chat em texto de iniciarem; ela deve apenas marcar o TTS como não configurado.
 - `backend/src/services/assistantService.ts`: lógica atual do assistente. Não altere modelo, prompt ou personalidade por causa desta tarefa.
 - `backend/src/routes/chatRoutes.ts`: rotas atuais do chat. Preserve o contrato existente.
 - `backend/src/services/speechTextService.ts`: preparação do texto para fala, incluindo remoção de Markdown, links, emojis e blocos de código, normalização básica e divisão de textos longos em trechos adequados aos limites documentados da Azure.
-- `backend/src/services/azureSpeechService.ts`: único arquivo que conversa com a Azure Speech. Deve encapsular autenticação, voz, idioma, formato de áudio, timeout e tradução de erros, sem expor a chave.
+- `backend/src/services/azureSpeechService.ts`: único arquivo que conversa com a Azure Speech. Deve encapsular autenticação, voz, idioma, formato de áudio, timeout e tradução de erros, sem expor a chave. Também deve montar o SSML com o efeito de voz robótica configurado no ambiente, escapando o texto e validando os valores de prosódia antes de inseri-los no XML.
 - `backend/src/routes/ttsRoutes.ts`: endpoint interno de TTS, preferencialmente `POST /api/tts`, seguindo as convenções de rotas já existentes. Valida a entrada, usa `speechTextService` e `azureSpeechService` e retorna áudio ou erro estruturado.
 - `backend/src/middleware/errorHandler.ts`: tratamento consistente de erros, sem vazar segredos ou detalhes internos sensíveis.
 - `backend/src/app.ts`: registro das rotas de chat e TTS e dos middlewares existentes, incluindo CORS se já fizer parte do projeto.
@@ -137,15 +139,16 @@ Depois dessa análise, implemente a funcionalidade sem esperar aprovação, salv
 - `backend/tests/speechTextService.test.ts`: testes de limpeza e divisão do texto.
 - `backend/tests/azureSpeechService.test.ts`: testes do serviço da Azure usando mocks, sem chamar a API real.
 - `backend/tests/ttsRoutes.test.ts`: testes da rota de TTS, incluindo texto inválido, credenciais ausentes e erro da Azure simulado.
-- `backend/.env.example`: nomes das variáveis com valores fictícios.
 - `backend/package.json`: dependências e scripts do backend.
 
 ### Raiz, documentação e scripts
 
-- `README.md`: documente como configurar as variáveis, iniciar frontend e backend e ativar a leitura em voz alta.
+- `.env`: valores reais das variáveis, somente na raiz e nunca commitado.
+- `.env.example`: nomes das variáveis com valores fictícios, somente na raiz.
+- `README.md`: documente como configurar as variáveis no `.env` da raiz, iniciar frontend e backend e ativar a leitura em voz alta.
 - `docs/`: use apenas se já houver documentação detalhada do projeto ou se a explicação não couber bem no README.
 - `scripts/criar_estrutura_nexo.py`: gerador da árvore. Só altere se a estrutura de arquivos mudar.
-- `.gitignore`: garanta que `backend/.env` e outros arquivos `.env` reais estejam ignorados, mantendo os `.env.example` versionáveis.
+- `.gitignore`: garanta que o `.env` da raiz esteja ignorado e que `.env.example` continue versionável.
 
 ## 3. Integração com Azure Speech
 
@@ -157,19 +160,50 @@ Use o Azure Speech Text-to-Speech somente a partir do backend.
 - A voz deve ser neural, em português do Brasil e configurável.
 - Use `pt-BR-AntonioNeural` como padrão somente se a documentação atual confirmar sua disponibilidade. Caso contrário, escolha outra voz neural `pt-BR` documentada e informe a escolha no resumo final.
 
-Variáveis do backend, em `backend/.env` e documentadas em `backend/.env.example`:
+### Voz mais robótica
+
+O NEXO deve soar mais robótico, em um estilo Jarvis grave e controlado, sem perder a inteligibilidade. Não dependa apenas da troca de voz: gere SSML em `azureSpeechService.ts` usando o elemento `prosody` com os valores configuráveis do ambiente.
+
+Preset padrão recomendado:
+
+- voz: `pt-BR-AntonioNeural`;
+- `pitch="-15%"`: voz mais grave;
+- `range="-40%"`: variação de entonação reduzida, deixando a fala mais uniforme e mecânica;
+- `rate="-5%"`: ritmo levemente mais lento e deliberado.
+
+Exemplo da estrutura esperada, com o texto já escapado para XML:
+
+```xml
+<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="pt-BR">
+  <voice name="pt-BR-AntonioNeural">
+    <prosody pitch="-15%" range="-40%" rate="-5%">
+      Sistemas online. Como posso ajudar?
+    </prosody>
+  </voice>
+</speak>
+```
+
+Valide `AZURE_SPEECH_PITCH`, `AZURE_SPEECH_RANGE` e `AZURE_SPEECH_RATE` em `backend/src/config/env.ts`, aceitando somente formatos documentados pela Azure, como percentuais relativos. Nunca insira valores do ambiente ou texto do usuário no SSML sem validação e escape, para evitar quebra ou injeção de XML.
+
+Se algum valor de prosódia estiver ausente, use o preset padrão acima. Se estiver inválido, registre um aviso sem segredos e use o padrão, sem impedir o chat em texto de funcionar.
+
+Variáveis no `.env` e no `.env.example` da raiz:
 
 - `AZURE_SPEECH_KEY`
 - `AZURE_SPEECH_REGION`
 - `AZURE_SPEECH_VOICE=pt-BR-AntonioNeural`
 - `AZURE_SPEECH_LANGUAGE=pt-BR`
+- `AZURE_SPEECH_PITCH=-15%`
+- `AZURE_SPEECH_RANGE=-40%`
+- `AZURE_SPEECH_RATE=-5%`
 - `PORT=3000`
+- `FRONTEND_URL=http://localhost:5173`
 
 Regras de segurança:
 
 - Nunca grave chaves reais no código, testes, README ou `.env.example`.
-- Nunca exponha a chave da Azure ao frontend, em variáveis `VITE_*`, em logs ou em mensagens de erro.
-- O frontend chama somente o backend do NEXO; quem chama a Azure é `azureSpeechService.ts`.
+- Nunca exponha a chave da Azure ao frontend, em variáveis públicas do bundler, em logs ou em mensagens de erro.
+- O frontend chama somente o backend do NEXO; quem chama a Azure é `azureSpeechService.ts`, usando as variáveis lidas pelo backend a partir do `.env` da raiz.
 - Se já existir autenticação no backend, aplique-a também à rota de TTS. Se não existir, não crie um sistema de autenticação nesta tarefa.
 - Valide o texto recebido pela rota e imponha um limite razoável de tamanho.
 
@@ -249,6 +283,7 @@ Sem credenciais configuradas, o NEXO deve continuar funcionando normalmente apen
   - divisão de textos longos;
   - credenciais ausentes;
   - erro da Azure simulado;
+  - montagem do SSML com voz, `pitch`, `range` e `rate` do preset robótico, incluindo escape de caracteres especiais do texto;
   - texto inválido na rota de TTS;
   - sucesso da rota retornando áudio simulado.
 - Se já houver testes no frontend, cubra ativação/desativação, cancelamento e prevenção de áudios sobrepostos ou atrasados.
@@ -262,13 +297,14 @@ Sem credenciais configuradas, o NEXO deve continuar funcionando normalmente apen
 A tarefa estará concluída quando:
 
 - [ ] a árvore de pastas tiver sido respeitada, sem estrutura paralela;
+- [ ] existir um único `.env` e um único `.env.example`, ambos na raiz;
 - [ ] a resposta em texto continuar aparecendo normalmente;
-- [ ] com a leitura ativada, o NEXO falar a resposta completa em português do Brasil;
+- [ ] com a leitura ativada, o NEXO falar a resposta completa em português do Brasil, com voz mais grave, uniforme e robótica, configurável pelas variáveis de prosódia;
 - [ ] com a leitura desativada, nenhum áudio for gerado;
 - [ ] for possível parar a fala imediatamente;
 - [ ] uma nova mensagem cancelar o áudio anterior;
 - [ ] a interface não travar durante geração ou reprodução;
-- [ ] a chave da Azure existir somente em `backend/.env` e nunca chegar ao frontend;
+- [ ] a chave da Azure existir somente no `.env` da raiz, ser lida apenas pelo backend e nunca chegar ao frontend;
 - [ ] sem credenciais, o assistente continuar funcionando em texto e mostrar um aviso claro;
 - [ ] erros de rede, Azure ou reprodução não encerrarem a aplicação;
 - [ ] `scripts/criar_estrutura_nexo.py` continuar coerente com a árvore final;
@@ -280,7 +316,7 @@ Ao terminar, apresente:
 
 1. Um resumo breve do que já existia, do que era TODO e de como o TTS foi conectado ao fluxo de respostas.
 2. A lista de arquivos criados ou alterados e o papel de cada um.
-3. As variáveis de ambiente que preciso preencher em `backend/.env` e, se aplicável, no frontend, sem valores reais.
+3. As variáveis de ambiente que preciso preencher no `.env` da raiz, sem valores reais.
 4. Os comandos para instalar dependências, iniciar backend e frontend e rodar os testes.
 5. Como ativar, desativar e interromper a leitura em voz alta.
 6. Os resultados de testes, lint, typecheck e build executados.

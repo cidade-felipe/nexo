@@ -141,6 +141,9 @@ FILES: dict[str, str] = {
       "AZURE_SPEECH_REGION=\n"
       "AZURE_SPEECH_VOICE=pt-BR-AntonioNeural\n"
       "AZURE_SPEECH_LANGUAGE=pt-BR\n"
+      "AZURE_SPEECH_PITCH=-15%\n"
+      "AZURE_SPEECH_RANGE=-40%\n"
+      "AZURE_SPEECH_RATE=-5%\n"
       "PORT=3000\n"
       "FRONTEND_URL=http://localhost:5173\n"
    ),
@@ -149,6 +152,9 @@ FILES: dict[str, str] = {
       "AZURE_SPEECH_REGION=sua-regiao-da-azure\n"
       "AZURE_SPEECH_VOICE=pt-BR-AntonioNeural\n"
       "AZURE_SPEECH_LANGUAGE=pt-BR\n"
+      "AZURE_SPEECH_PITCH=-15%\n"
+      "AZURE_SPEECH_RANGE=-40%\n"
+      "AZURE_SPEECH_RATE=-5%\n"
       "PORT=3000\n"
       "FRONTEND_URL=http://localhost:5173\n"
    ),
