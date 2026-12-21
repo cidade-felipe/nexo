@@ -21,6 +21,7 @@ interface ChatWindowProps {
   onStopVoice: () => void;
   liveAvailable: boolean;
   liveActive: boolean;
+  liveConnecting: boolean;
   liveSpeaking: boolean;
   onLiveToggle: () => void;
 }
@@ -64,8 +65,8 @@ export function ChatWindow(props: ChatWindowProps) {
         <div className="header-controls">
           <span className="system-status"><i />{statusLabel}</span>
           <VoiceToggle available={props.voiceAvailable} enabled={props.voiceEnabled} onToggle={props.onVoiceToggle} />
-          <button type="button" className={`voice-toggle ${props.liveActive ? "is-active" : ""}`} disabled={!props.liveAvailable} onClick={props.onLiveToggle} aria-pressed={props.liveActive}>
-            <span aria-hidden="true">{props.liveActive ? "◉" : "◌"}</span><span className="voice-label">{props.liveActive ? "Ao vivo" : "Conversa ao vivo"}</span>
+          <button type="button" className={`voice-toggle ${props.liveActive ? "is-active" : ""}`} disabled={!props.liveAvailable || props.liveConnecting} onClick={props.onLiveToggle} aria-pressed={props.liveActive}>
+            <span aria-hidden="true">{props.liveConnecting ? "⋯" : props.liveActive ? "◉" : "◌"}</span><span className="voice-label">{props.liveConnecting ? "Conectando…" : props.liveActive ? "Ao vivo" : "Conversa ao vivo"}</span>
           </button>
         </div>
       </header>

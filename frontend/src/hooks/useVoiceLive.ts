@@ -3,11 +3,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export function useVoiceLive() {
   const [available, setAvailable] = useState(false);
   const [active, setActive] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const levelFrameRef = useRef<number | null>(null);
   const attemptRef = useRef(0);
 
   useEffect(() => {
@@ -30,14 +34,21 @@ export function useVoiceLive() {
       audioRef.current.remove();
       audioRef.current = null;
     }
+    if (levelFrameRef.current !== null) cancelAnimationFrame(levelFrameRef.current);
+    levelFrameRef.current = null;
+    void audioContextRef.current?.close();
+    audioContextRef.current = null;
+    analyserRef.current = null;
     setSpeaking(false);
     setActive(false);
+    setConnecting(false);
   }, []);
 
   const toggle = useCallback(async () => {
     if (active) { stop(); return; }
-    if (pcRef.current) return;
+    if (connecting || pcRef.current) return;
     const attempt = ++attemptRef.current;
+    setConnecting(true);
     setError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: {
@@ -55,12 +66,26 @@ export function useVoiceLive() {
           const audio = new Audio();
           audio.autoplay = true;
           audio.setAttribute("playsinline", "true");
-          audio.onplaying = () => setSpeaking(true);
-          audio.onpause = () => setSpeaking(false);
-          audio.onended = () => setSpeaking(false);
           audioRef.current = audio;
         }
         if (audioRef.current.srcObject !== remoteStream) audioRef.current.srcObject = remoteStream;
+        if (!analyserRef.current) {
+          const context = new AudioContext();
+          const analyser = context.createAnalyser();
+          analyser.fftSize = 512;
+          context.createMediaStreamSource(remoteStream).connect(analyser);
+          audioContextRef.current = context;
+          analyserRef.current = analyser;
+          const samples = new Uint8Array(analyser.fftSize);
+          const detectLevel = () => {
+            analyser.getByteTimeDomainData(samples);
+            let sum = 0;
+            for (const sample of samples) { const normalized = (sample - 128) / 128; sum += normalized * normalized; }
+            setSpeaking(Math.sqrt(sum / samples.length) > 0.035);
+            levelFrameRef.current = requestAnimationFrame(detectLevel);
+          };
+          levelFrameRef.current = requestAnimationFrame(detectLevel);
+        }
         void audioRef.current.play().catch(() => setError("Permita a reprodução de áudio no navegador."));
       };
       const offer = await pc.createOffer();
@@ -83,12 +108,14 @@ export function useVoiceLive() {
         return;
       }
       setActive(true);
+      setConnecting(false);
     } catch (caught) {
       stop();
+      setConnecting(false);
       setError(caught instanceof Error ? caught.message : "Não foi possível iniciar a conversa ao vivo.");
     }
   }, [active, stop]);
 
   useEffect(() => stop, [stop]);
-  return { available, active, speaking, error, toggle, stop };
+  return { available, active, connecting, speaking, error, toggle, stop };
 }

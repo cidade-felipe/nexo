@@ -24,6 +24,7 @@ export default function App() {
       onStopVoice={voice.stop}
       liveAvailable={live.available}
       liveActive={live.active}
+      liveConnecting={live.connecting}
       liveSpeaking={live.speaking}
       onLiveToggle={() => void live.toggle()}
     />
