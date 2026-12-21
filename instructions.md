@@ -1,10 +1,10 @@
-# Tarefa: adicionar síntese de fala (TTS) ao NEXO
+# Tarefa: integrar modelo de IA e síntese de fala (TTS) ao NEXO
 
 Você está trabalhando no repositório do NEXO, um assistente pessoal estilo Jarvis, organizado em frontend e backend separados. O backend deve ser em Python, com FastAPI.
 
 ## Objetivo
 
-Adicionar leitura em voz alta das respostas do assistente usando o Azure Speech Text-to-Speech, com voz neural em português do Brasil.
+Integrar um modelo de IA ao chatbot do NEXO e adicionar leitura em voz alta das respostas usando o Azure Speech Text-to-Speech, com voz neural em português do Brasil. O provedor principal do modelo é o Azure OpenAI, mantendo a arquitetura preparada para trocar de provedor no futuro sem reescrever o chatbot.
 
 A resposta em texto deve continuar aparecendo normalmente e de forma independente. O áudio só deve ser gerado e reproduzido depois que a resposta do assistente estiver completa.
 
@@ -40,7 +40,8 @@ nexo/
 │   ├── app/
 │   │   ├── config/
 │   │   │   ├── __init__.py
-│   │   │   └── env.py
+│   │   │   ├── env.py
+│   │   │   └── personality.py
 │   │   ├── routes/
 │   │   │   ├── __init__.py
 │   │   │   ├── chat_routes.py
@@ -48,17 +49,23 @@ nexo/
 │   │   ├── services/
 │   │   │   ├── __init__.py
 │   │   │   ├── assistant_service.py
+│   │   │   ├── ai_client.py
 │   │   │   ├── azure_speech_service.py
 │   │   │   └── speech_text_service.py
 │   │   ├── middleware/
 │   │   │   ├── __init__.py
 │   │   │   └── error_handler.py
+│   │   ├── schemas/
+│   │   │   ├── __init__.py
+│   │   │   └── chat.py
 │   │   ├── __init__.py
 │   │   └── main.py
 │   ├── tests/
 │   │   ├── test_azure_speech_service.py
 │   │   ├── test_speech_text_service.py
-│   │   └── test_tts_routes.py
+│   │   ├── test_tts_routes.py
+│   │   ├── test_assistant_service.py
+│   │   └── test_chat_routes.py
 │   └── requirements.txt
 ├── docs/
 ├── scripts/
@@ -86,7 +93,7 @@ Nesta tarefa, não implemente:
 
 - reconhecimento de voz ou speech-to-text;
 - palavra de ativação, como “NEXO”;
-- mudanças no modelo de IA, no prompt ou na personalidade do assistente;
+- ferramentas externas, RAG, memória persistente entre sessões ou agentes autônomos nesta primeira integração;
 - um sistema novo de autenticação;
 - refatorações ou funcionalidades não relacionadas à leitura em voz alta.
 
@@ -105,7 +112,7 @@ Antes de alterar qualquer arquivo:
    - convenções atuais de rotas, erros, estado, estilos e testes;
    - variáveis já documentadas no `.env.example` da raiz.
 4. Se o frontend ainda não tiver framework definido, use React + Vite + TypeScript, coerente com os arquivos `.tsx`. O backend deve ser em Python com FastAPI e Uvicorn. Se o backend já tiver outro framework Python definido, siga o existente e adapte apenas os nomes internos, mantendo a árvore.
-5. Se o fluxo de chat ainda estiver apenas como TODO, implemente somente o mínimo necessário para a resposta completa do assistente chegar à interface e disparar o TTS, sem trocar o provedor de IA nem inventar uma integração nova com modelo.
+5. Se o fluxo de chat ainda estiver apenas como TODO, implemente a integração completa do chatbot descrita na seção do modelo de IA: histórico na interface, chamada ao provedor pelo backend, streaming da resposta em texto e disparo do TTS somente após a resposta terminar.
 
 Depois dessa análise, implemente a funcionalidade sem esperar aprovação, salvo se existir um bloqueio real ou uma decisão de produto que não possa ser inferida com segurança.
 
@@ -115,9 +122,9 @@ Depois dessa análise, implemente a funcionalidade sem esperar aprovação, salv
 
 - `frontend/src/types/chat.ts`: tipos das mensagens, incluindo identificador único, autor, conteúdo e estado da resposta, como em andamento, completa ou erro, conforme o fluxo existente.
 - `frontend/src/types/tts.ts`: tipos da leitura em voz alta, incluindo estados como desativado, ocioso, gerando, falando e erro.
-- `frontend/src/services/chatApi.ts`: comunicação de chat com o backend, preservando o contrato atual.
+- `frontend/src/services/chatApi.ts`: comunicação de chat com o backend, enviando o histórico e consumindo a resposta em streaming, com suporte a cancelamento por `AbortSignal`. Nunca deve chamar o provedor de IA diretamente nem conhecer chaves de API.
 - `frontend/src/services/ttsApi.ts`: chamada ao endpoint de TTS do backend, com suporte a cancelamento por `AbortSignal`, retornando o áudio em formato reproduzível pelo navegador. Este arquivo nunca deve chamar a Azure diretamente nem conhecer a chave.
-- `frontend/src/hooks/useChat.ts`: estado das mensagens e detecção confiável de quando uma resposta do assistente terminou. Deve permitir disparar a leitura uma única vez por mensagem completa, sem depender de re-renderizações.
+- `frontend/src/hooks/useChat.ts`: estado das mensagens, histórico da conversa, consumo do streaming e detecção confiável de quando uma resposta do assistente terminou. Deve permitir disparar a leitura uma única vez por mensagem completa, sem depender de re-renderizações.
 - `frontend/src/hooks/useTextToSpeech.ts`: coração da reprodução no frontend. Controla ativação, preferência persistida, geração, fila de trechos, reprodução, parada, cancelamento, limpeza de recursos e prevenção de áudios sobrepostos ou atrasados.
 - `frontend/src/components/voice/VoiceToggle.tsx`: botão claro para ativar ou desativar a leitura, com rótulo acessível e estado pressionado.
 - `frontend/src/components/voice/SpeakingIndicator.tsx`: indicador discreto de “gerando áudio” ou “falando”, com botão para parar quando houver geração ou reprodução em andamento.
@@ -132,8 +139,11 @@ Depois dessa análise, implemente a funcionalidade sem esperar aprovação, salv
 ### Backend
 
 - `backend/app/config/env.py`: leitura e validação das variáveis do `.env` da raiz do projeto, usando `python-dotenv` ou mecanismo equivalente já adotado. O caminho do arquivo deve ser resolvido a partir da estrutura do projeto, por exemplo com `Path(__file__).resolve().parents[3] / ".env"`, sem depender da pasta de onde o servidor foi iniciado. A ausência das credenciais da Azure não deve impedir o backend e o chat em texto de iniciarem; ela deve apenas marcar o TTS como não configurado.
-- `backend/app/services/assistant_service.py`: lógica atual do assistente. Não altere modelo, prompt ou personalidade por causa desta tarefa.
-- `backend/app/routes/chat_routes.py`: rotas atuais do chat em um `APIRouter` do FastAPI. Preserve o contrato existente.
+- `backend/app/config/personality.py`: prompt de sistema e personalidade do NEXO em português do Brasil, com tom de assistente pessoal estilo Jarvis: claro, prestativo e objetivo, sem fingir ser humano.
+- `backend/app/services/assistant_service.py`: orquestração do chatbot. Recebe o histórico validado, limita seu tamanho, adiciona a personalidade, chama `ai_client.py` e transmite os trechos da resposta.
+- `backend/app/services/ai_client.py`: adaptador do provedor de IA configurado em `AI_PROVIDER`. Deve isolar SDK, autenticação, modelo/deployment, streaming, timeout e tradução de erros, expondo uma interface interna simples para o `assistant_service.py`.
+- `backend/app/schemas/chat.py`: modelos Pydantic das mensagens e da requisição de chat, aceitando somente papéis `user` e `assistant` vindos do cliente. O papel `system` deve ser definido somente pelo backend.
+- `backend/app/routes/chat_routes.py`: rota de chat em um `APIRouter` do FastAPI, preferencialmente `POST /api/chat`, retornando a resposta em streaming para o frontend.
 - `backend/app/services/speech_text_service.py`: preparação do texto para fala, incluindo remoção de Markdown, links, emojis e blocos de código, normalização básica e divisão de textos longos em trechos adequados aos limites documentados da Azure.
 - `backend/app/services/azure_speech_service.py`: único arquivo que conversa com a Azure Speech. Deve encapsular autenticação, voz, idioma, formato de áudio, timeout e tradução de erros, sem expor a chave. Também deve montar o SSML com o efeito de voz robótica configurado no ambiente, escapando o texto e validando os valores de prosódia antes de inseri-los no XML. Se a chamada ao SDK da Azure for síncrona/bloqueante, execute-a fora do event loop, por exemplo com `asyncio.to_thread`, para não travar o FastAPI.
 - `backend/app/routes/tts_routes.py`: endpoint interno de TTS em um `APIRouter`, preferencialmente `POST /api/tts`, seguindo as convenções de rotas já existentes. Valida a entrada com modelos Pydantic, usa `speech_text_service` e `azure_speech_service` e retorna áudio ou erro estruturado.
@@ -142,7 +152,7 @@ Depois dessa análise, implemente a funcionalidade sem esperar aprovação, salv
 - `backend/tests/test_speech_text_service.py`: testes com pytest de limpeza e divisão do texto.
 - `backend/tests/test_azure_speech_service.py`: testes com pytest do serviço da Azure usando mocks, sem chamar a API real.
 - `backend/tests/test_tts_routes.py`: testes com pytest da rota de TTS, incluindo texto inválido, credenciais ausentes e erro da Azure simulado.
-- `backend/requirements.txt`: dependências Python do backend, incluindo FastAPI, Uvicorn, `python-dotenv`, SDK da Azure Speech e ferramentas de teste. Fixe versões compatíveis depois de instalar e validar no ambiente.
+- `backend/requirements.txt`: dependências Python do backend, incluindo FastAPI, Uvicorn, `python-dotenv`, SDK da OpenAI, SDK da Azure Speech e ferramentas de teste. Fixe versões compatíveis depois de instalar e validar no ambiente.
 
 ### Raiz, documentação e scripts
 
@@ -153,7 +163,37 @@ Depois dessa análise, implemente a funcionalidade sem esperar aprovação, salv
 - `scripts/criar_estrutura_nexo.py`: gerador da árvore. Só altere se a estrutura de arquivos mudar.
 - `.gitignore`: garanta que o `.env` da raiz esteja ignorado e que `.env.example` continue versionável.
 
-## 3. Integração com Azure Speech
+## 3. Integração com o modelo de IA
+
+O chatbot deve funcionar com provedor configurável, sem acoplar rotas e interface a um SDK específico.
+
+Variáveis no `.env` e no `.env.example` da raiz:
+
+- `AI_PROVIDER=azure_openai` — provedor principal escolhido para o NEXO; valores futuros aceitos pela arquitetura: `openai` ou `ollama`;
+- `AI_MODEL` — nome do deployment criado no Azure OpenAI, que pode ser diferente do nome do modelo subjacente;
+- `AI_MAX_OUTPUT_TOKENS=800`;
+- `AZURE_OPENAI_API_KEY` e `AZURE_OPENAI_ENDPOINT` — obrigatórias para o Azure OpenAI;
+- `AZURE_OPENAI_API_VERSION` — somente se a integração usar Chat Completions ou outro caminho que exija versão datada da API;
+- `OPENAI_API_KEY` e `OLLAMA_BASE_URL=http://localhost:11434/v1` — apenas para uma eventual troca futura de provedor, não são necessárias agora.
+
+Regras da integração:
+
+- Consulte a documentação oficial atual do provedor antes de implementar. Não invente nomes de modelos, endpoints, parâmetros ou formatos de autenticação.
+- Implemente de fato o Azure OpenAI como provedor principal. Mantenha a interface de `ai_client.py` isolada para uma eventual troca futura, sem espalhar condicionais de provedor pelas rotas e sem implementar provedores não utilizados agora.
+- Use o SDK oficial `openai` em Python. Prefira a Responses API do Azure OpenAI com cliente assíncrono configurado para o endpoint do recurso em `/openai/v1/`, usando `AZURE_OPENAI_API_KEY`, `model=AI_MODEL` como nome do deployment, streaming e `max_output_tokens=AI_MAX_OUTPUT_TOKENS`, conforme a documentação oficial atual.
+- Antes de implementar, confirme na documentação oficial e nas informações do recurso/deployment se o deployment escolhido suporta a Responses API. Se não suportar, use Chat Completions com `AsyncAzureOpenAI`, `azure_endpoint`, `api_key`, `api_version` documentada e o mesmo nome de deployment, mantendo a mesma interface interna e o mesmo comportamento de streaming para o frontend.
+- Normalize `AZURE_OPENAI_ENDPOINT` com cuidado para não duplicar `/openai/v1/` caso o valor já venha com esse caminho. Valide que o endpoint usa HTTPS.
+- Nunca exponha chaves do provedor ao frontend. O navegador chama somente `POST /api/chat` no backend do NEXO.
+- Valide as variáveis exigidas pelo Azure OpenAI: `AI_MODEL`, `AZURE_OPENAI_API_KEY` e `AZURE_OPENAI_ENDPOINT`, além de `AZURE_OPENAI_API_VERSION` somente no caminho que a exigir. Se o deployment não estiver configurado, o backend deve iniciar, responder erro claro na rota de chat e manter a interface utilizável.
+- O frontend envia o histórico da conversa atual. O backend valida papéis e tamanhos, limita a quantidade de mensagens e caracteres enviados ao modelo e adiciona o prompt de sistema de `personality.py`. Não aceite mensagem `system` vinda do cliente.
+- Transmita a resposta em streaming para o frontend, por exemplo com Server-Sent Events, usando eventos claros de trecho, conclusão e erro. O texto deve aparecer progressivamente na interface.
+- O TTS só deve começar depois do evento de conclusão, usando o texto final completo. Não fale trechos parciais do streaming.
+- Permita cancelar a geração quando o usuário enviar outra mensagem ou interromper a resposta, propagando o cancelamento até onde o SDK do provedor permitir.
+- Aplique timeout, limite de saída com `AI_MAX_OUTPUT_TOKENS` e tratamento de erros de autenticação, modelo inexistente, limite de uso e indisponibilidade, sem vazar chaves ou detalhes internos.
+- Não registre chaves nem o conteúdo completo das conversas em logs por padrão.
+- Nesta primeira versão, o histórico pode viver apenas no estado do frontend durante a sessão. Não adicione banco de dados, RAG, ferramentas externas ou memória persistente sem necessidade comprovada.
+
+## 4. Integração com Azure Speech
 
 Use o Azure Speech Text-to-Speech somente a partir do backend.
 
@@ -210,7 +250,7 @@ Regras de segurança:
 - Se já existir autenticação no backend, aplique-a também à rota de TTS. Se não existir, não crie um sistema de autenticação nesta tarefa.
 - Valide o texto recebido pela rota e imponha um limite razoável de tamanho.
 
-## 4. Contrato interno de TTS
+## 5. Contrato interno de TTS
 
 Salvo se o projeto já tiver convenções diferentes, implemente:
 
@@ -227,7 +267,7 @@ Para respostas longas:
 - Os trechos devem ser sintetizados e reproduzidos em sequência, sem sobreposição e com cancelamento entre eles.
 - Não concatene arquivos de áudio de forma improvisada. Se um único áudio não for viável para textos longos, faça o menor ajuste de contrato necessário entre `tts_routes.py`, `ttsApi.ts` e `useTextToSpeech.ts`, documentando a decisão no resumo final.
 
-## 5. Comportamento da interface
+## 6. Comportamento da interface
 
 - A leitura em voz alta começa desativada por padrão.
 - Persista a preferência do usuário no mecanismo já existente; se não houver um, use `localStorage` no frontend.
@@ -243,7 +283,7 @@ Para respostas longas:
 - Não leia tokens ou trechos parciais durante streaming. Aguarde a resposta terminar.
 - Não leia mensagens antigas ao abrir ou recarregar a aplicação.
 
-## 6. Preparação do texto para fala
+## 7. Preparação do texto para fala
 
 Em `speech_text_service.py`, prepare uma versão falável sem alterar o texto exibido:
 
@@ -255,7 +295,7 @@ Em `speech_text_service.py`, prepare uma versão falável sem alterar o texto ex
 - escape corretamente o texto se SSML for utilizado;
 - se não restar texto falável após a limpeza, não gere áudio e trate isso sem erro visível desnecessário.
 
-## 7. Erros e funcionamento sem credenciais
+## 8. Erros e funcionamento sem credenciais
 
 Trate separadamente:
 
@@ -277,7 +317,7 @@ Em todos os casos:
 
 Sem credenciais configuradas, o NEXO deve continuar funcionando normalmente apenas em texto.
 
-## 8. Testes e qualidade
+## 9. Testes e qualidade
 
 - Use a estrutura de testes já prevista em `backend/tests/`.
 - Não chame o serviço pago da Azure em testes automatizados; use mocks ou dublês.
@@ -288,7 +328,10 @@ Sem credenciais configuradas, o NEXO deve continuar funcionando normalmente apen
   - erro da Azure simulado;
   - montagem do SSML com voz, `pitch`, `range` e `rate` do preset robótico, incluindo escape de caracteres especiais do texto;
   - texto inválido na rota de TTS;
-  - sucesso da rota retornando áudio simulado.
+  - sucesso da rota retornando áudio simulado;
+  - montagem do histórico com personalidade e limite de mensagens;
+  - streaming da rota de chat com provedor de IA mockado, incluindo conclusão e erro;
+  - rejeição de mensagem `system` enviada pelo cliente.
 - Se já houver testes no frontend, cubra ativação/desativação, cancelamento e prevenção de áudios sobrepostos ou atrasados.
 - Execute os scripts existentes de testes, lint, typecheck e build do frontend que forem aplicáveis. No backend Python, execute `pytest` e uma verificação de sintaxe/importação dos módulos alterados.
 - No frontend, use os scripts do `package.json`. No backend, rode os testes com `pytest` a partir de `backend/` e valide a importação da aplicação FastAPI. Configure apenas o mínimo necessário para validar o que foi implementado e informe no resumo.
@@ -301,7 +344,8 @@ A tarefa estará concluída quando:
 
 - [ ] a árvore de pastas tiver sido respeitada, sem estrutura paralela;
 - [ ] existir um único `.env` e um único `.env.example`, ambos na raiz;
-- [ ] a resposta em texto continuar aparecendo normalmente;
+- [ ] o chatbot responder usando o deployment do Azure OpenAI configurado no `.env` da raiz;
+- [ ] a resposta em texto aparecer em streaming e continuar visível mesmo se o TTS falhar;
 - [ ] com a leitura ativada, o NEXO falar a resposta completa em português do Brasil, com voz mais grave, uniforme e robótica, configurável pelas variáveis de prosódia;
 - [ ] com a leitura desativada, nenhum áudio for gerado;
 - [ ] for possível parar a fala imediatamente;
@@ -317,7 +361,7 @@ A tarefa estará concluída quando:
 
 Ao terminar, apresente:
 
-1. Um resumo breve do que já existia, do que era TODO e de como o TTS foi conectado ao fluxo de respostas.
+1. Um resumo breve do que já existia, do que era TODO, de qual provedor/modelo de IA foi integrado e de como o TTS foi conectado ao fim do streaming da resposta.
 2. A lista de arquivos criados ou alterados e o papel de cada um.
 3. As variáveis de ambiente que preciso preencher no `.env` da raiz, sem valores reais.
 4. Os comandos para instalar dependências, iniciar backend e frontend e rodar os testes.
