@@ -79,7 +79,10 @@ class AzureSpeechService:
         if result.reason == self.sdk.ResultReason.SynthesizingAudioCompleted and result.audio_data:
             return AudioChunk(bytes(result.audio_data))
         if result.reason == self.sdk.ResultReason.Canceled:
-            details = self.sdk.SpeechSynthesisCancellationDetails.from_result(result)
+            # A API atual do SDK recebe o resultado no construtor. O método
+            # ``from_result`` existe em outros tipos de cancelamento do SDK,
+            # mas não em ``SpeechSynthesisCancellationDetails``.
+            details = self.sdk.SpeechSynthesisCancellationDetails(result)
             if details.reason == self.sdk.CancellationReason.Error:
                 raise SpeechServiceError("tts_azure_error", "O Azure Speech recusou a geração do áudio.")
         raise SpeechServiceError("tts_empty_audio", "O serviço não retornou áudio.")

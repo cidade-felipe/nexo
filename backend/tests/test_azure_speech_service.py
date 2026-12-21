@@ -39,3 +39,54 @@ async def test_synthesis_runs_mock_outside_api(monkeypatch):
     monkeypatch.setattr(service, "_synthesize_sync", lambda text: AudioChunk(text.encode()))
     result = await service.synthesize("Olá")
     assert result.data == b"Ol\xc3\xa1"
+
+
+def test_cancelled_synthesis_uses_supported_sdk_api():
+    class FakeResult:
+        reason = "canceled"
+        audio_data = b""
+
+    class FakeFuture:
+        def get(self):
+            return FakeResult()
+
+    class FakeSynthesizer:
+        def __init__(self, **_):
+            pass
+
+        def speak_ssml_async(self, _):
+            return FakeFuture()
+
+    class FakeSpeechConfig:
+        def __init__(self, **_):
+            pass
+
+        def set_speech_synthesis_output_format(self, _):
+            pass
+
+    class FakeCancellationDetails:
+        def __init__(self, result):
+            assert isinstance(result, FakeResult)
+            self.reason = "error"
+
+    class FakeSdk:
+        SpeechConfig = FakeSpeechConfig
+        SpeechSynthesizer = FakeSynthesizer
+        SpeechSynthesisCancellationDetails = FakeCancellationDetails
+
+        class ResultReason:
+            SynthesizingAudioCompleted = "completed"
+            Canceled = "canceled"
+
+        class CancellationReason:
+            Error = "error"
+
+        class SpeechSynthesisOutputFormat:
+            Audio24Khz48KBitRateMonoMp3 = "mp3"
+
+    service = AzureSpeechService(settings=settings(), sdk=FakeSdk)
+
+    with pytest.raises(SpeechServiceError) as caught:
+        service._synthesize_sync("Olá")
+
+    assert caught.value.code == "tts_azure_error"
