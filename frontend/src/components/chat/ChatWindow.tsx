@@ -7,6 +7,7 @@ import { SpeakingIndicator } from "../voice/SpeakingIndicator";
 import { VoiceToggle } from "../voice/VoiceToggle";
 import { MessageBubble } from "./MessageBubble";
 import { MessageInput } from "./MessageInput";
+import { MarkdownText } from "./MarkdownText";
 import type { VoiceLanguage } from "../../hooks/useVoiceLive";
 
 interface ChatWindowProps {
@@ -96,7 +97,7 @@ export function ChatWindow(props: ChatWindowProps) {
         <div className={`nexo-caption ${latestAssistant?.status === "error" ? "caption-error" : ""}`}>
           {latestUser && <span className="last-command">VOCÊ &nbsp;·&nbsp; {latestUser.content}</span>}
           <div className="caption-speaker"><i /> NEXO</div>
-          <p>{responseText}</p>
+          <MarkdownText text={responseText} />
           {latestAssistant?.status === "streaming" && <span className="stream-cursor" aria-label="Resposta em andamento" />}
         </div>
         <SpeakingIndicator status={props.voiceStatus} error={props.voiceError} onStop={props.onStopVoice} />
