@@ -7,6 +7,7 @@ from app.config.env import get_settings
 from app.middleware.error_handler import register_error_handlers
 from app.routes.chat_routes import router as chat_router
 from app.routes.tts_routes import router as tts_router
+from app.routes.voicelive_routes import router as voicelive_router
 
 
 def create_app() -> FastAPI:
@@ -21,11 +22,12 @@ def create_app() -> FastAPI:
     )
     application.include_router(chat_router)
     application.include_router(tts_router)
+    application.include_router(voicelive_router)
     register_error_handlers(application)
 
     @application.get("/api/health", tags=["system"])
     async def health() -> dict[str, object]:
-        return {"status": "ok", "aiConfigured": settings.ai_configured, "ttsConfigured": settings.tts_configured}
+        return {"status": "ok", "aiConfigured": settings.ai_configured, "ttsConfigured": settings.tts_configured, "voiceLiveConfigured": settings.voicelive_configured}
 
     return application
 

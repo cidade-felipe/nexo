@@ -78,6 +78,10 @@ class Settings:
     azure_speech_enabled: bool = False
     ai_timeout_seconds: float = 60.0
     speech_timeout_seconds: float = 30.0
+    azure_voicelive_endpoint: str = ""
+    azure_voicelive_api_key: str = ""
+    azure_voicelive_model: str = "gpt-realtime"
+    azure_voicelive_api_version: str = "2026-07-15"
 
     @property
     def ai_configured(self) -> bool:
@@ -92,6 +96,12 @@ class Settings:
             is_configured_value(value)
             for value in (self.azure_speech_key, self.azure_speech_region)
         )
+
+    @property
+    def voicelive_configured(self) -> bool:
+        return all(is_configured_value(value) for value in (
+            self.azure_voicelive_endpoint, self.azure_voicelive_api_key, self.azure_voicelive_model,
+        ))
 
 
 def _positive_int(name: str, default: int) -> int:
@@ -135,4 +145,8 @@ def get_settings() -> Settings:
         port=_positive_int("PORT", 3000),
         frontend_url=os.getenv("FRONTEND_URL", "http://localhost:5173").strip(),
         azure_speech_enabled=_boolean("AZURE_SPEECH_ENABLED"),
+        azure_voicelive_endpoint=os.getenv("AZURE_VOICELIVE_ENDPOINT", "").strip().rstrip("/"),
+        azure_voicelive_api_key=os.getenv("AZURE_VOICELIVE_API_KEY", "").strip(),
+        azure_voicelive_model=os.getenv("AZURE_VOICELIVE_MODEL", "gpt-realtime").strip(),
+        azure_voicelive_api_version=os.getenv("AZURE_VOICELIVE_API_VERSION", "2026-07-15").strip(),
     )

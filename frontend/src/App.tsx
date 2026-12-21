@@ -1,9 +1,11 @@
 import { ChatWindow } from "./components/chat/ChatWindow";
 import { useChat } from "./hooks/useChat";
 import { useTextToSpeech } from "./hooks/useTextToSpeech";
+import { useVoiceLive } from "./hooks/useVoiceLive";
 
 export default function App() {
   const voice = useTextToSpeech();
+  const live = useVoiceLive();
   const chat = useChat({
     onBeforeSend: voice.stop,
     onAssistantComplete: (message) => void voice.speak(message.id, message.content),
@@ -20,6 +22,9 @@ export default function App() {
       voiceError={voice.error}
       onVoiceToggle={voice.toggle}
       onStopVoice={voice.stop}
+      liveAvailable={live.available}
+      liveActive={live.active}
+      onLiveToggle={() => void live.toggle()}
     />
   );
 }
