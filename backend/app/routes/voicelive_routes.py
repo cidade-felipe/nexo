@@ -38,9 +38,9 @@ async def create_offer(request: Request) -> Response:
         async with httpx.AsyncClient(timeout=30, verify=TLS_CONTEXT) as client:
             session = {
                 "modalities": ["text", "audio"],
-                "voice": {"type": "azure-standard", "name": voice},
+                "voice": {"type": "azure-standard", "name": voice, "rate":"1.08"},
                 "instructions": f"{VOICE_LIVE_PROMPT}\nIdioma obrigatório desta sessão: {language}. Use uma única voz e não alterne idiomas durante a resposta.",
-                "turn_detection": {"type": "azure_semantic_vad", "silence_duration_ms": 600},
+                "turn_detection": {"type": "azure_semantic_vad", "silence_duration_ms": 400},
                 "input_audio_noise_reduction": {"type": "azure_deep_noise_suppression"},
                 "input_audio_echo_cancellation": {"type": "server_echo_cancellation"},
             }
