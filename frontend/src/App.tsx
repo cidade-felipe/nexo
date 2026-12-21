@@ -14,6 +14,7 @@ export default function App() {
       isResponding={chat.isResponding}
       onSend={chat.sendMessage}
       onStopResponse={chat.stopGeneration}
+      voiceAvailable={voice.available}
       voiceEnabled={voice.enabled}
       voiceStatus={voice.status}
       voiceError={voice.error}

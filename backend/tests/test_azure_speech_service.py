@@ -13,7 +13,7 @@ def settings(**changes) -> Settings:
         azure_openai_api_version="", azure_speech_key="fake", azure_speech_region="brazilsouth",
         azure_speech_voice="pt-BR-AntonioNeural", azure_speech_language="pt-BR",
         azure_speech_pitch="-15%", azure_speech_range="-40%", azure_speech_rate="-5%",
-        port=3000, frontend_url="http://localhost:5173",
+        port=3000, frontend_url="http://localhost:5173", azure_speech_enabled=True,
     )
     return replace(base, **changes)
 

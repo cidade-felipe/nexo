@@ -124,6 +124,7 @@ button { cursor: pointer; }
 }
 .voice-toggle:hover { color: #dffaff; border-color: rgba(var(--accent-rgb), .55); }
 .voice-toggle.is-active { color: #031014; background: var(--accent); border-color: var(--accent); box-shadow: 0 0 24px rgba(var(--accent-rgb), .22); }
+.voice-toggle:disabled { cursor: not-allowed; color: #50676e; border-color: #1c343c; background: rgba(4, 15, 20, .72); box-shadow: none; }
 
 .robot-stage {
   position: relative;

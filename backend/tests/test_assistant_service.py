@@ -1,5 +1,6 @@
 import pytest
 
+from app.config.env import is_configured_value, normalize_azure_openai_endpoint
 from app.schemas.chat import ChatMessage
 from app.services.assistant_service import MAX_HISTORY_MESSAGES, AssistantService, build_model_history
 
@@ -12,6 +13,24 @@ class FakeAIClient:
         self.received = messages
         yield "Olá"
         yield "!"
+
+
+def test_endpoint_normalization_removes_auxiliary_foundry_path():
+    endpoint = normalize_azure_openai_endpoint("https://recurso.services.ai.azure.com/api")
+    assert endpoint == "https://recurso.services.ai.azure.com/openai/v1/"
+
+
+def test_endpoint_normalization_does_not_duplicate_v1_path():
+    endpoint = normalize_azure_openai_endpoint("https://recurso.openai.azure.com/openai/v1/")
+    assert endpoint == "https://recurso.openai.azure.com/openai/v1/"
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "sua_chave_de_api_aqui", "sua-regiao-da-azure", "nome-do-deployment-no-azure-openai"],
+)
+def test_placeholder_values_are_not_considered_configured(value):
+    assert not is_configured_value(value)
 
 
 def test_history_adds_personality_and_limits_messages():

@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlunparse
 
 from dotenv import load_dotenv
 
@@ -17,6 +17,25 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 ENV_PATH = ROOT_DIR / ".env"
 DEFAULT_PROSODY = {"pitch": "-15%", "range": "-40%", "rate": "-5%"}
 PROSODY_PATTERN = re.compile(r"^[+-]?\d+(?:\.\d+)?%$")
+PLACEHOLDER_MARKERS = (
+    "sua_chave",
+    "sua-chave",
+    "sua_regiao",
+    "sua-regiao",
+    "your-key",
+    "your_key",
+    "your-region",
+    "your_region",
+    "nome-do-deployment",
+    "aqui",
+    "<",
+    ">",
+)
+
+
+def is_configured_value(value: str) -> bool:
+    normalized = value.strip().lower()
+    return bool(normalized) and not any(marker in normalized for marker in PLACEHOLDER_MARKERS)
 
 
 def _prosody_value(name: str) -> str:
@@ -34,9 +53,9 @@ def normalize_azure_openai_endpoint(value: str) -> str:
     parsed = urlparse(endpoint)
     if parsed.scheme != "https" or not parsed.netloc:
         raise ValueError("AZURE_OPENAI_ENDPOINT deve ser uma URL HTTPS válida.")
-    if endpoint.lower().endswith("/openai/v1"):
-        return f"{endpoint}/"
-    return f"{endpoint}/openai/v1/"
+    # Os endpoints copiados do Foundry podem trazer caminhos auxiliares como
+    # ``/api``. A API v1 usa sempre a raiz do recurso + ``/openai/v1/``.
+    return urlunparse((parsed.scheme, parsed.netloc, "/openai/v1/", "", "", ""))
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,16 +75,23 @@ class Settings:
     azure_speech_rate: str
     port: int
     frontend_url: str
+    azure_speech_enabled: bool = False
     ai_timeout_seconds: float = 60.0
     speech_timeout_seconds: float = 30.0
 
     @property
     def ai_configured(self) -> bool:
-        return bool(self.ai_model and self.azure_openai_api_key and self.azure_openai_endpoint)
+        return all(
+            is_configured_value(value)
+            for value in (self.ai_model, self.azure_openai_api_key, self.azure_openai_endpoint)
+        )
 
     @property
     def tts_configured(self) -> bool:
-        return bool(self.azure_speech_key and self.azure_speech_region)
+        return self.azure_speech_enabled and all(
+            is_configured_value(value)
+            for value in (self.azure_speech_key, self.azure_speech_region)
+        )
 
 
 def _positive_int(name: str, default: int) -> int:
@@ -75,6 +101,13 @@ def _positive_int(name: str, default: int) -> int:
     except ValueError:
         LOGGER.warning("Valor inválido em %s; usando %s.", name, default)
         return default
+
+
+def _boolean(name: str, default: bool = False) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
 @lru_cache(maxsize=1)
@@ -101,4 +134,5 @@ def get_settings() -> Settings:
         azure_speech_rate=_prosody_value("rate"),
         port=_positive_int("PORT", 3000),
         frontend_url=os.getenv("FRONTEND_URL", "http://localhost:5173").strip(),
+        azure_speech_enabled=_boolean("AZURE_SPEECH_ENABLED"),
     )

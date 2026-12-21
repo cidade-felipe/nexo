@@ -13,6 +13,7 @@ interface ChatWindowProps {
   isResponding: boolean;
   onSend: (message: string) => Promise<void>;
   onStopResponse: () => void;
+  voiceAvailable: boolean;
   voiceEnabled: boolean;
   voiceStatus: TTSStatus;
   voiceError: string | null;
@@ -58,7 +59,7 @@ export function ChatWindow(props: ChatWindowProps) {
         </div>
         <div className="header-controls">
           <span className="system-status"><i />{statusLabel}</span>
-          <VoiceToggle enabled={props.voiceEnabled} onToggle={props.onVoiceToggle} />
+          <VoiceToggle available={props.voiceAvailable} enabled={props.voiceEnabled} onToggle={props.onVoiceToggle} />
         </div>
       </header>
 
@@ -69,7 +70,7 @@ export function ChatWindow(props: ChatWindowProps) {
         </div>
         <RobotAvatar mode={mode} />
         <div className="stage-data stage-data-right" aria-hidden="true">
-          <span>VOZ</span><strong>{props.voiceEnabled ? "ATIVA" : "STANDBY"}</strong><i />
+          <span>VOZ</span><strong>{!props.voiceAvailable ? "INDISP." : props.voiceEnabled ? "ATIVA" : "STANDBY"}</strong><i />
           <span>RESPOSTA</span><strong>{props.isResponding ? "ATIVA" : "PRONTA"}</strong><i />
         </div>
         <div className={`nexo-caption ${latestAssistant?.status === "error" ? "caption-error" : ""}`}>

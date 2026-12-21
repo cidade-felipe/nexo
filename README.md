@@ -11,12 +11,13 @@ Copie `.env.example` para `.env` somente na raiz e preencha:
 - `AZURE_OPENAI_API_KEY` e `AZURE_OPENAI_ENDPOINT`;
 - `AI_MAX_OUTPUT_TOKENS` conforme o limite desejado;
 - `AZURE_SPEECH_KEY` e `AZURE_SPEECH_REGION`;
+- `AZURE_SPEECH_ENABLED=true` somente depois que o recurso Azure Speech estiver pronto;
 - voz, idioma e prosódia em `AZURE_SPEECH_VOICE`, `AZURE_SPEECH_LANGUAGE`, `AZURE_SPEECH_PITCH`, `AZURE_SPEECH_RANGE` e `AZURE_SPEECH_RATE`;
 - `PORT` e `FRONTEND_URL` se os padrões `3000` e `http://localhost:5173` não servirem.
 
 O backend normaliza o endpoint do Azure OpenAI para `/openai/v1/`. `AZURE_OPENAI_API_VERSION` fica disponível para uma futura alternativa por Chat Completions, mas não é usada pela Responses API v1. Consulte a [Responses API no Azure](https://learn.microsoft.com/azure/ai-services/openai/chatgpt-quickstart?pivots=programming-language-python), a [lista de vozes](https://learn.microsoft.com/azure/ai-services/speech-service/language-support) e a [documentação de prosódia SSML](https://learn.microsoft.com/azure/ai-services/speech-service/speech-synthesis-markup-voice).
 
-Nunca exponha o `.env` ao frontend ou faça commit dele. Sem credenciais de Speech, o chat em texto continua disponível; sem as credenciais do deployment de IA, a API inicia e o chat mostra um erro de configuração.
+Nunca exponha o `.env` ao frontend ou faça commit dele. `AZURE_SPEECH_ENABLED` começa como `false`: nesse modo o controle de voz fica indisponível e o chat em texto continua funcionando normalmente, mesmo que existam valores antigos de Speech. Sem as credenciais do deployment de IA, a API inicia e o chat mostra um erro de configuração.
 
 ## Instalação e execução
 

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { requestSpeech, TTSApiError } from "../services/ttsApi";
+import { getTTSAvailability, requestSpeech, TTSApiError } from "../services/ttsApi";
 import type { TTSStatus } from "../types/tts";
 
 const STORAGE_KEY = "nexo:read-aloud";
 
 export function useTextToSpeech() {
   const [enabled, setEnabled] = useState(() => localStorage.getItem(STORAGE_KEY) === "true");
-  const [status, setStatus] = useState<TTSStatus>(enabled ? "idle" : "disabled");
+  const [available, setAvailable] = useState(false);
+  const [status, setStatus] = useState<TTSStatus>("disabled");
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -48,7 +49,7 @@ export function useTextToSpeech() {
   }, []);
 
   const speak = useCallback(async (messageId: string, text: string) => {
-    if (!enabled || spokenIdsRef.current.has(messageId)) return;
+    if (!available || !enabled || spokenIdsRef.current.has(messageId)) return;
     spokenIdsRef.current.add(messageId);
     stop();
     const generation = generationRef.current;
@@ -67,21 +68,52 @@ export function useTextToSpeech() {
     } catch (caught) {
       if (caught instanceof DOMException && caught.name === "AbortError") return;
       if (generation !== generationRef.current) return;
+      if (caught instanceof TTSApiError && caught.code === "tts_not_configured") {
+        localStorage.setItem(STORAGE_KEY, "false");
+        setAvailable(false);
+        setEnabled(false);
+        setStatus("disabled");
+        return;
+      }
       setError(caught instanceof TTSApiError || caught instanceof Error ? caught.message : "Falha no áudio.");
       setStatus("error");
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
     }
-  }, [enabled, playBlob, stop]);
+  }, [available, enabled, playBlob, stop]);
 
   const toggle = useCallback(() => {
+    if (!available) return;
     const next = !enabled;
     if (!next) stop();
     localStorage.setItem(STORAGE_KEY, String(next));
     setEnabled(next);
     setError(null);
     setStatus(next ? "idle" : "disabled");
-  }, [enabled, stop]);
+  }, [available, enabled, stop]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void getTTSAvailability(controller.signal)
+      .then((isAvailable) => {
+        setAvailable(isAvailable);
+        if (!isAvailable) {
+          localStorage.setItem(STORAGE_KEY, "false");
+          setEnabled(false);
+          setStatus("disabled");
+          return;
+        }
+        setStatus(enabled ? "idle" : "disabled");
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
+          setAvailable(false);
+          setEnabled(false);
+          setStatus("disabled");
+        }
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -98,5 +130,5 @@ export function useTextToSpeech() {
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
   }, []);
 
-  return { enabled, status, error, toggle, stop, speak };
+  return { available, enabled, status, error, toggle, stop, speak };
 }

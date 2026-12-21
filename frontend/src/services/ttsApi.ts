@@ -6,6 +6,13 @@ export class TTSApiError extends Error {
   }
 }
 
+export async function getTTSAvailability(signal?: AbortSignal): Promise<boolean> {
+  const response = await fetch("/api/health", { signal });
+  if (!response.ok) return false;
+  const payload = await response.json() as { ttsConfigured?: boolean };
+  return payload.ttsConfigured === true;
+}
+
 export async function requestSpeech(text: string, signal?: AbortSignal): Promise<Blob[]> {
   const response = await fetch("/api/tts", {
     method: "POST",

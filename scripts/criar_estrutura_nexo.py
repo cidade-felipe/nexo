@@ -194,12 +194,14 @@ FILES: dict[str, str] = {
       "pytest==9.2.0\n"
       "pytest-asyncio==1.5.0\n"
       "httpx==0.29.0\n"
+      "truststore==0.10.5\n"
    ),
    # Raiz do projeto: um único par .env/.env.example, lido pelo backend.
    # O frontend não deve ler este arquivo, pois ele contém a chave da Azure.
    ".env": (
       "AZURE_SPEECH_KEY=\n"
       "AZURE_SPEECH_REGION=\n"
+      "AZURE_SPEECH_ENABLED=false\n"
       "AZURE_SPEECH_VOICE=pt-BR-AntonioNeural\n"
       "AZURE_SPEECH_LANGUAGE=pt-BR\n"
       "AZURE_SPEECH_PITCH=-15%\n"
@@ -219,6 +221,7 @@ FILES: dict[str, str] = {
    ".env.example": (
       "AZURE_SPEECH_KEY=sua-chave-da-azure\n"
       "AZURE_SPEECH_REGION=sua-regiao-da-azure\n"
+      "AZURE_SPEECH_ENABLED=false\n"
       "AZURE_SPEECH_VOICE=pt-BR-AntonioNeural\n"
       "AZURE_SPEECH_LANGUAGE=pt-BR\n"
       "AZURE_SPEECH_PITCH=-15%\n"

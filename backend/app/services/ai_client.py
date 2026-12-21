@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Sequence
+import sys
 from typing import Any
 
 import openai
 from openai import AsyncOpenAI
+import truststore
 
 from app.config.env import Settings, get_settings
+
+
+if sys.platform == "win32":
+    # Usa o repositório de certificados do Windows sem desativar a validação TLS.
+    truststore.inject_into_ssl()
 
 
 class AIServiceError(Exception):
