@@ -82,7 +82,7 @@ class Settings:
     azure_voicelive_api_key: str = ""
     azure_voicelive_model: str = "gpt-realtime"
     azure_voicelive_api_version: str = "2026-07-15"
-    azure_voicelive_voice: str = "pt-BR-MacerioMultilingualNeural"
+    azure_voicelive_voice: str = "pt-BR-AntonioNeural"
 
     @property
     def ai_configured(self) -> bool:
@@ -153,5 +153,5 @@ def get_settings() -> Settings:
         azure_voicelive_api_key=os.getenv("AZURE_VOICELIVE_API_KEY", "").strip(),
         azure_voicelive_model=os.getenv("AZURE_VOICELIVE_MODEL", "gpt-realtime").strip(),
         azure_voicelive_api_version=os.getenv("AZURE_VOICELIVE_API_VERSION", "2026-07-15").strip(),
-        azure_voicelive_voice=os.getenv("AZURE_VOICELIVE_VOICE", "pt-BR-MacerioMultilingualNeural").strip(),
+        azure_voicelive_voice=os.getenv("AZURE_VOICELIVE_VOICE", "pt-BR-AntonioNeural").strip(),
     )

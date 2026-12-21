@@ -118,6 +118,11 @@ export function useVoiceLive(language: VoiceLanguage) {
     }
   }, [active, connecting, language, stop]);
 
+  const sendImage = useCallback((imageData: string) => {
+    void imageData;
+    return false;
+  }, []);
+
   useEffect(() => stop, [stop]);
-  return { available, active, connecting, speaking, error, toggle, stop };
+  return { available, active, connecting, speaking, error, toggle, stop, sendImage };
 }

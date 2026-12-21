@@ -2,9 +2,10 @@ import { useState, type FormEvent } from "react";
 
 interface MessageInputProps {
   onSend: (message: string, imageData?: string) => void | Promise<void>;
+  onImageSelected?: (imageData: string) => void;
 }
 
-export function MessageInput({ onSend }: MessageInputProps) {
+export function MessageInput({ onSend, onImageSelected }: MessageInputProps) {
   const [value, setValue] = useState("");
   const [imageData, setImageData] = useState<string>();
   const submit = (event: FormEvent) => {
@@ -16,6 +17,14 @@ export function MessageInput({ onSend }: MessageInputProps) {
     setImageData(undefined);
   };
   return (
+    <div className="message-composer">
+      {imageData && (
+        <div className="image-preview" role="status">
+          <img src={imageData} alt="Miniatura da imagem anexada" />
+          <span>Imagem anexada</span>
+          <button type="button" aria-label="Remover imagem anexada" onClick={() => setImageData(undefined)}>×</button>
+        </div>
+      )}
     <form className="message-input" onSubmit={submit}>
       <label className="sr-only" htmlFor="message">Mensagem para o NEXO</label>
       <textarea
@@ -37,11 +46,16 @@ export function MessageInput({ onSend }: MessageInputProps) {
           const file = event.target.files?.[0];
           if (!file || file.size > 6_000_000) return;
           const reader = new FileReader();
-          reader.onload = () => setImageData(String(reader.result));
+          reader.onload = () => {
+            const data = String(reader.result);
+            setImageData(data);
+            onImageSelected?.(data);
+          };
           reader.readAsDataURL(file);
         }} />
       </label>
       <button type="submit" disabled={!value.trim()}>Enviar</button>
     </form>
+    </div>
   );
 }

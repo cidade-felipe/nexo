@@ -27,6 +27,7 @@ interface ChatWindowProps {
   onLiveToggle: () => void;
   language: VoiceLanguage;
   onLanguageChange: (language: VoiceLanguage) => void;
+  onImageSelected?: (imageData: string) => void;
 }
 
 export function ChatWindow(props: ChatWindowProps) {
@@ -115,7 +116,7 @@ export function ChatWindow(props: ChatWindowProps) {
             <button type="button" onClick={() => void props.onSend("Ajude-me a tomar uma decisão.")}>Analisar uma decisão</button>
           </div>
         )}
-        <MessageInput onSend={props.onSend} />
+        <MessageInput onSend={props.onSend} onImageSelected={props.onImageSelected} />
       </div>
 
       <details className="history-panel">

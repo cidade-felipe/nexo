@@ -295,6 +295,10 @@ button { cursor: pointer; }
   box-shadow: 0 16px 55px rgba(0, 0, 0, .48), 0 0 28px rgba(var(--accent-rgb), .04);
   backdrop-filter: blur(15px);
 }
+.message-composer { display: grid; gap: 7px; }
+.image-preview { display: flex; align-items: center; gap: 9px; width: fit-content; max-width: 100%; padding: 5px 8px 5px 5px; color: #a9d5dd; border: 1px solid rgba(var(--accent-rgb), .35); border-radius: 6px; background: rgba(4, 19, 25, .94); font-size: .68rem; }
+.image-preview img { width: 42px; height: 42px; object-fit: cover; border-radius: 3px; border: 1px solid rgba(var(--accent-rgb), .4); }
+.image-preview button { width: 22px; height: 22px; padding: 0; color: #ff9b8d; border: 0; background: transparent; font-size: 1.15rem; line-height: 1; }
 .message-input:focus-within { border-color: rgba(var(--accent-rgb), .62); box-shadow: 0 16px 55px rgba(0, 0, 0, .48), 0 0 28px rgba(var(--accent-rgb), .1); }
 .message-input textarea { flex: 1; min-height: 26px; resize: none; padding: 7px 0; color: #e7fbff; border: 0; outline: 0; background: transparent; }
 .message-input textarea::placeholder { color: #4c6b74; }
