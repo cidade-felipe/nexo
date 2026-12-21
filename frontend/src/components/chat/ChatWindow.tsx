@@ -21,7 +21,9 @@ interface ChatWindowProps {
 
 export function ChatWindow(props: ChatWindowProps) {
   const endRef = useRef<HTMLDivElement>(null);
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [props.messages]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [props.messages]);
   return (
     <main className="chat-shell">
       <header className="chat-header">
