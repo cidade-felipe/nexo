@@ -30,8 +30,8 @@ async def create_offer(request: Request) -> Response:
         async with httpx.AsyncClient(timeout=30, verify=TLS_CONTEXT) as client:
             session = {
                 "modalities": ["text", "audio"],
-                "voice": {"type": "azure-standard", "name": settings.azure_voicelive_voice},
-                "instructions": "Você é o NEXO, um assistente digital brasileiro. Responda somente em português do Brasil, de forma natural, clara e objetiva. Use uma única voz e não alterne idiomas.",
+                "voice": {"type": "azure-standard", "name": settings.azure_voicelive_voice, "prefer_locales": ["en-US", "pt-BR"]},
+                "instructions": "Você é o NEXO, um assistente digital brasileiro. Responda principalmente em português do Brasil, de forma natural, clara e objetiva. Use uma única voz. Preserve a pronúncia original de termos técnicos, nomes próprios, comandos e palavras em inglês; não leia automaticamente palavras inglesas com sotaque brasileiro.",
                 "turn_detection": {"type": "azure_semantic_vad", "silence_duration_ms": 600},
                 "input_audio_noise_reduction": {"type": "azure_deep_noise_suppression"},
                 "input_audio_echo_cancellation": {"type": "server_echo_cancellation"},
