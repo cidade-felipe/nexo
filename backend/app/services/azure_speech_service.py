@@ -1,1 +1,85 @@
-"""TODO: implementar a integração com o Azure Speech Text-to-Speech, incluindo o SSML da voz robótica."""
+"""Integração exclusiva com Azure Speech Text-to-Speech."""
+
+from __future__ import annotations
+
+import asyncio
+import html
+import re
+from dataclasses import dataclass
+from typing import Any
+
+import azure.cognitiveservices.speech as speechsdk
+
+from app.config.env import PROSODY_PATTERN, Settings, get_settings
+
+VOICE_PATTERN = re.compile(r"^[A-Za-z]{2,3}-[A-Za-z]{2,4}-[A-Za-z0-9:]+$")
+LANGUAGE_PATTERN = re.compile(r"^[a-z]{2,3}-[A-Z]{2}$")
+
+
+class SpeechServiceError(Exception):
+    def __init__(self, code: str, message: str, status_code: int = 503) -> None:
+        super().__init__(message)
+        self.code, self.message, self.status_code = code, message, status_code
+
+
+@dataclass(frozen=True, slots=True)
+class AudioChunk:
+    data: bytes
+    content_type: str = "audio/mpeg"
+
+
+def build_ssml(text: str, settings: Settings) -> str:
+    if not VOICE_PATTERN.fullmatch(settings.azure_speech_voice):
+        raise SpeechServiceError("tts_invalid_voice", "A voz configurada não é válida.", 500)
+    if not LANGUAGE_PATTERN.fullmatch(settings.azure_speech_language):
+        raise SpeechServiceError("tts_invalid_language", "O idioma configurado não é válido.", 500)
+    values = (settings.azure_speech_pitch, settings.azure_speech_range, settings.azure_speech_rate)
+    if not all(PROSODY_PATTERN.fullmatch(value) for value in values):
+        raise SpeechServiceError("tts_invalid_prosody", "A prosódia configurada não é válida.", 500)
+    escaped = html.escape(text, quote=True)
+    return (
+        f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
+        f'xml:lang="{settings.azure_speech_language}">'
+        f'<voice name="{settings.azure_speech_voice}">'
+        f'<prosody pitch="{settings.azure_speech_pitch}" range="{settings.azure_speech_range}" '
+        f'rate="{settings.azure_speech_rate}">{escaped}</prosody></voice></speak>'
+    )
+
+
+class AzureSpeechService:
+    def __init__(self, settings: Settings | None = None, sdk: Any = speechsdk) -> None:
+        self.settings = settings or get_settings()
+        self.sdk = sdk
+
+    async def synthesize(self, text: str) -> AudioChunk:
+        if not self.settings.tts_configured:
+            raise SpeechServiceError("tts_not_configured", "A leitura em voz alta não está configurada.")
+        try:
+            return await asyncio.wait_for(
+                asyncio.to_thread(self._synthesize_sync, text),
+                timeout=self.settings.speech_timeout_seconds,
+            )
+        except TimeoutError as error:
+            raise SpeechServiceError("tts_timeout", "A geração do áudio demorou demais.", 504) from error
+        except SpeechServiceError:
+            raise
+        except Exception as error:
+            raise SpeechServiceError("tts_unavailable", "Não foi possível gerar o áudio agora.") from error
+
+    def _synthesize_sync(self, text: str) -> AudioChunk:
+        config = self.sdk.SpeechConfig(
+            subscription=self.settings.azure_speech_key,
+            region=self.settings.azure_speech_region,
+        )
+        config.set_speech_synthesis_output_format(
+            self.sdk.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3
+        )
+        synthesizer = self.sdk.SpeechSynthesizer(speech_config=config, audio_config=None)
+        result = synthesizer.speak_ssml_async(build_ssml(text, self.settings)).get()
+        if result.reason == self.sdk.ResultReason.SynthesizingAudioCompleted and result.audio_data:
+            return AudioChunk(bytes(result.audio_data))
+        if result.reason == self.sdk.ResultReason.Canceled:
+            details = self.sdk.SpeechSynthesisCancellationDetails.from_result(result)
+            if details.reason == self.sdk.CancellationReason.Error:
+                raise SpeechServiceError("tts_azure_error", "O Azure Speech recusou a geração do áudio.")
+        raise SpeechServiceError("tts_empty_audio", "O serviço não retornou áudio.")

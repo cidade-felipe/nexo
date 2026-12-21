@@ -1,16 +1,58 @@
 # NEXO
 
-Assistente pessoal com interface de chat e leitura das respostas em voz alta usando Azure Speech Text-to-Speech.
-
-## Estrutura
-
-- `frontend/`: interface do chat e controles de voz.
-- `backend/`: API em Python (FastAPI) do assistente e integração com a Azure Speech.
-- `docs/`: documentação do projeto.
-- `scripts/`: scripts utilitários, incluindo o gerador da estrutura.
+Assistente pessoal com chat em streaming pelo Azure OpenAI e leitura opcional das respostas pelo Azure Speech Text-to-Speech. O frontend usa React, Vite e TypeScript; o backend usa FastAPI.
 
 ## Configuração
 
-Preencha `AZURE_SPEECH_KEY` e `AZURE_SPEECH_REGION` no `.env` da raiz do projeto.
+Copie `.env.example` para `.env` somente na raiz e preencha:
 
-Somente o backend lê esse arquivo. Nunca exponha a chave da Azure ao frontend nem faça commit do `.env`.
+- `AI_PROVIDER=azure_openai`;
+- `AI_MODEL` com o nome do deployment (não necessariamente o nome-base do modelo);
+- `AZURE_OPENAI_API_KEY` e `AZURE_OPENAI_ENDPOINT`;
+- `AI_MAX_OUTPUT_TOKENS` conforme o limite desejado;
+- `AZURE_SPEECH_KEY` e `AZURE_SPEECH_REGION`;
+- voz, idioma e prosódia em `AZURE_SPEECH_VOICE`, `AZURE_SPEECH_LANGUAGE`, `AZURE_SPEECH_PITCH`, `AZURE_SPEECH_RANGE` e `AZURE_SPEECH_RATE`;
+- `PORT` e `FRONTEND_URL` se os padrões `3000` e `http://localhost:5173` não servirem.
+
+O backend normaliza o endpoint do Azure OpenAI para `/openai/v1/`. `AZURE_OPENAI_API_VERSION` fica disponível para uma futura alternativa por Chat Completions, mas não é usada pela Responses API v1. Consulte a [Responses API no Azure](https://learn.microsoft.com/azure/ai-services/openai/chatgpt-quickstart?pivots=programming-language-python), a [lista de vozes](https://learn.microsoft.com/azure/ai-services/speech-service/language-support) e a [documentação de prosódia SSML](https://learn.microsoft.com/azure/ai-services/speech-service/speech-synthesis-markup-voice).
+
+Nunca exponha o `.env` ao frontend ou faça commit dele. Sem credenciais de Speech, o chat em texto continua disponível; sem as credenciais do deployment de IA, a API inicia e o chat mostra um erro de configuração.
+
+## Instalação e execução
+
+No PowerShell, a partir da raiz:
+
+```powershell
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+Set-Location backend
+..\venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 3000
+```
+
+Em outro terminal:
+
+```powershell
+Set-Location frontend
+npm install
+npm run dev
+```
+
+O Vite encaminha `/api` para `http://localhost:3000`, sem disponibilizar segredos ao navegador.
+
+## Leitura em voz alta
+
+A voz começa desativada. Use o botão **Voz desativada** para ativá-la; a preferência fica no navegador. Cada resposta só é enviada ao TTS depois do fim do streaming. Clique em **Parar**, pressione `Esc`, desative a voz ou envie outra mensagem para cancelar geração/reprodução.
+
+Respostas longas são limpas e divididas no backend. A API devolve uma fila JSON de trechos MP3 em base64, reproduzidos sequencialmente pelo navegador, sem concatenar arquivos de áudio.
+
+## Testes e verificações
+
+```powershell
+Set-Location backend
+..\venv\Scripts\python.exe -m pytest
+..\venv\Scripts\python.exe -m compileall app
+
+Set-Location ..\frontend
+npm run typecheck
+npm run build
+```

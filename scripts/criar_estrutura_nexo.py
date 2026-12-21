@@ -88,13 +88,38 @@ FILES: dict[str, str] = {
    "frontend/src/types/tts.ts": _stub("definir os tipos relacionados ao TTS."),
    "frontend/src/App.tsx": _stub("montar a tela principal do NEXO."),
    "frontend/src/main.tsx": _stub("inicializar a aplicação frontend."),
+   "frontend/src/vite-env.d.ts": '/// <reference types="vite/client" />\n',
+   "frontend/src/styles.css": "/* Estilos da interface do NEXO. */\n",
+   "frontend/index.html": (
+      '<!doctype html>\n<html lang="pt-BR"><head><meta charset="UTF-8">'
+      '<meta name="viewport" content="width=device-width,initial-scale=1.0">'
+      '<title>NEXO</title></head><body><div id="root"></div>'
+      '<script type="module" src="/src/main.tsx"></script></body></html>\n'
+   ),
+   "frontend/tsconfig.json": json.dumps(
+      {"files": [], "references": [{"path": "./tsconfig.app.json"}, {"path": "./tsconfig.node.json"}]},
+      indent=2,
+   ) + "\n",
+   "frontend/tsconfig.app.json": "{}\n",
+   "frontend/tsconfig.node.json": json.dumps(
+      {"compilerOptions": {"noEmit": True}, "include": ["vite.config.ts"]}, indent=2
+   ) + "\n",
+   "frontend/vite.config.ts": "// Configuração do Vite e proxy /api.\n",
    "frontend/package.json": json.dumps(
       {
          "name": "nexo-frontend",
          "version": "0.1.0",
          "private": True,
          "type": "module",
-         "scripts": {},
+         "scripts": {"dev": "vite", "build": "tsc -b && vite build", "typecheck": "tsc --noEmit"},
+         "dependencies": {"react": "19.3.1", "react-dom": "19.3.1"},
+         "devDependencies": {
+            "@types/react": "19.3.4",
+            "@types/react-dom": "19.3.0",
+            "@vitejs/plugin-react": "6.3.1",
+            "typescript": "7.1.2",
+            "vite": "8.4.5",
+         },
       },
       indent=2,
    )
@@ -157,14 +182,15 @@ FILES: dict[str, str] = {
    "backend/tests/test_chat_routes.py": _py_stub(
       "testar a rota de chat e seus erros com provedor de IA mockado."
    ),
-   "backend/requirements.txt": (
-      "fastapi\n"
-      "uvicorn[standard]\n"
-      "python-dotenv\n"
-      "openai\n"
-      "azure-cognitiveservices-speech\n"
-      "pytest\n"
-      "httpx\n"
+   "requirements.txt": (
+      "fastapi==0.168.4\n"
+      "uvicorn[standard]==0.58.0\n"
+      "python-dotenv==1.2.4\n"
+      "openai==3.74.1\n"
+      "azure-cognitiveservices-speech==1.53.2\n"
+      "pytest==9.2.0\n"
+      "pytest-asyncio==1.5.0\n"
+      "httpx==0.29.0\n"
    ),
    # Raiz do projeto: um único par .env/.env.example, lido pelo backend.
    # O frontend não deve ler este arquivo, pois ele contém a chave da Azure.
@@ -216,6 +242,7 @@ FILES: dict[str, str] = {
       ".venv/\n"
       "venv/\n"
       ".pytest_cache/\n"
+      "*.tsbuildinfo\n"
       ".env\n"
       ".env.*\n"
       "!.env.example\n"

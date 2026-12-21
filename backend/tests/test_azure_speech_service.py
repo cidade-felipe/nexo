@@ -1,1 +1,41 @@
-"""TODO: testar o serviço da Azure usando mocks, sem chamar a API real."""
+from dataclasses import replace
+
+import pytest
+
+from app.config.env import Settings
+from app.services.azure_speech_service import AudioChunk, AzureSpeechService, SpeechServiceError, build_ssml
+
+
+def settings(**changes) -> Settings:
+    base = Settings(
+        ai_provider="azure_openai", ai_model="deployment", ai_max_output_tokens=800,
+        azure_openai_api_key="fake", azure_openai_endpoint="https://example.openai.azure.com/openai/v1/",
+        azure_openai_api_version="", azure_speech_key="fake", azure_speech_region="brazilsouth",
+        azure_speech_voice="pt-BR-AntonioNeural", azure_speech_language="pt-BR",
+        azure_speech_pitch="-15%", azure_speech_range="-40%", azure_speech_rate="-5%",
+        port=3000, frontend_url="http://localhost:5173",
+    )
+    return replace(base, **changes)
+
+
+def test_build_ssml_uses_robotic_preset_and_escapes_text():
+    ssml = build_ssml('A < B & "seguro"', settings())
+    assert 'name="pt-BR-AntonioNeural"' in ssml
+    assert 'pitch="-15%"' in ssml and 'range="-40%"' in ssml and 'rate="-5%"' in ssml
+    assert "A &lt; B &amp; &quot;seguro&quot;" in ssml
+
+
+@pytest.mark.asyncio
+async def test_missing_credentials_does_not_call_azure():
+    service = AzureSpeechService(settings=settings(azure_speech_key=""))
+    with pytest.raises(SpeechServiceError, match="não está configurada") as caught:
+        await service.synthesize("Olá")
+    assert caught.value.code == "tts_not_configured"
+
+
+@pytest.mark.asyncio
+async def test_synthesis_runs_mock_outside_api(monkeypatch):
+    service = AzureSpeechService(settings=settings())
+    monkeypatch.setattr(service, "_synthesize_sync", lambda text: AudioChunk(text.encode()))
+    result = await service.synthesize("Olá")
+    assert result.data == b"Ol\xc3\xa1"

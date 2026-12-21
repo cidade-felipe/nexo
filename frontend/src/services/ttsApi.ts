@@ -1,1 +1,31 @@
-// TODO: enviar o texto ao backend e receber o áudio gerado.
+import type { TTSResponse } from "../types/tts";
+
+export class TTSApiError extends Error {
+  constructor(message: string, public readonly code = "tts_error") {
+    super(message);
+  }
+}
+
+export async function requestSpeech(text: string, signal?: AbortSignal): Promise<Blob[]> {
+  const response = await fetch("/api/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+    signal,
+  });
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as
+      | { error?: { code?: string; message?: string } }
+      | null;
+    throw new TTSApiError(
+      payload?.error?.message ?? "Não foi possível gerar a leitura em voz alta.",
+      payload?.error?.code,
+    );
+  }
+  const payload = (await response.json()) as TTSResponse;
+  return payload.chunks.map((chunk) => {
+    const binary = atob(chunk.data);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    return new Blob([bytes], { type: chunk.contentType });
+  });
+}

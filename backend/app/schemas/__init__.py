@@ -1,1 +1,5 @@
-"""TODO: pacote de schemas da API."""
+"""Schemas públicos da API do NEXO."""
+
+from app.schemas.chat import ChatMessage, ChatRequest
+
+__all__ = ["ChatMessage", "ChatRequest"]
