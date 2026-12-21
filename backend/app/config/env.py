@@ -82,6 +82,7 @@ class Settings:
     azure_voicelive_api_key: str = ""
     azure_voicelive_model: str = "gpt-realtime"
     azure_voicelive_api_version: str = "2026-07-15"
+    azure_voicelive_voice: str = "pt-BR-AntonioNeural"
 
     @property
     def ai_configured(self) -> bool:
@@ -122,7 +123,10 @@ def _boolean(name: str, default: bool = False) -> bool:
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    load_dotenv(ENV_PATH, override=False)
+    # A raiz é a fonte de configuração do NEXO. Sobrescrever valores antigos
+    # do ambiente evita que um processo iniciado antes de editar o `.env`
+    # permaneça com o Voice Live marcado como indisponível.
+    load_dotenv(ENV_PATH, override=True)
     try:
         endpoint = normalize_azure_openai_endpoint(os.getenv("AZURE_OPENAI_ENDPOINT", ""))
     except ValueError as error:
@@ -149,4 +153,5 @@ def get_settings() -> Settings:
         azure_voicelive_api_key=os.getenv("AZURE_VOICELIVE_API_KEY", "").strip(),
         azure_voicelive_model=os.getenv("AZURE_VOICELIVE_MODEL", "gpt-realtime").strip(),
         azure_voicelive_api_version=os.getenv("AZURE_VOICELIVE_API_VERSION", "2026-07-15").strip(),
+        azure_voicelive_voice=os.getenv("AZURE_VOICELIVE_VOICE", "pt-BR-AntonioNeural").strip(),
     )
