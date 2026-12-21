@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export function useVoiceLive() {
+export type VoiceLanguage = "pt-BR" | "en-US" | "es-ES";
+
+export function useVoiceLive(language: VoiceLanguage) {
   const [available, setAvailable] = useState(false);
   const [active, setActive] = useState(false);
   const [connecting, setConnecting] = useState(false);
@@ -97,7 +99,7 @@ export function useVoiceLive() {
         }, { once: true });
         window.setTimeout(resolve, 3000);
       });
-      const response = await fetch("/api/voicelive/offer", { method: "POST", headers: { "Content-Type": "application/sdp" }, body: offer.sdp });
+      const response = await fetch("/api/voicelive/offer", { method: "POST", headers: { "Content-Type": "application/sdp", "X-Nexo-Language": language }, body: offer.sdp });
       if (!response.ok) throw new Error("O Voice Live recusou a conexão.");
       pcRef.current = pc;
       streamRef.current = stream;
@@ -114,7 +116,7 @@ export function useVoiceLive() {
       setConnecting(false);
       setError(caught instanceof Error ? caught.message : "Não foi possível iniciar a conversa ao vivo.");
     }
-  }, [active, stop]);
+  }, [active, connecting, language, stop]);
 
   useEffect(() => stop, [stop]);
   return { available, active, connecting, speaking, error, toggle, stop };

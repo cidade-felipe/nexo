@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { ChatWindow } from "./components/chat/ChatWindow";
 import { useChat } from "./hooks/useChat";
 import { useTextToSpeech } from "./hooks/useTextToSpeech";
-import { useVoiceLive } from "./hooks/useVoiceLive";
+import { useVoiceLive, type VoiceLanguage } from "./hooks/useVoiceLive";
 
 export default function App() {
   const voice = useTextToSpeech();
-  const live = useVoiceLive();
+  const [language, setLanguage] = useState<VoiceLanguage>("pt-BR");
+  const live = useVoiceLive(language);
   const chat = useChat({
     onBeforeSend: voice.stop,
     onAssistantComplete: (message) => void voice.speak(message.id, message.content),
@@ -27,6 +29,8 @@ export default function App() {
       liveConnecting={live.connecting}
       liveSpeaking={live.speaking}
       onLiveToggle={() => void live.toggle()}
+      language={language}
+      onLanguageChange={setLanguage}
     />
   );
 }

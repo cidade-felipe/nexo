@@ -7,6 +7,7 @@ import { SpeakingIndicator } from "../voice/SpeakingIndicator";
 import { VoiceToggle } from "../voice/VoiceToggle";
 import { MessageBubble } from "./MessageBubble";
 import { MessageInput } from "./MessageInput";
+import type { VoiceLanguage } from "../../hooks/useVoiceLive";
 
 interface ChatWindowProps {
   messages: ChatMessage[];
@@ -24,6 +25,8 @@ interface ChatWindowProps {
   liveConnecting: boolean;
   liveSpeaking: boolean;
   onLiveToggle: () => void;
+  language: VoiceLanguage;
+  onLanguageChange: (language: VoiceLanguage) => void;
 }
 
 export function ChatWindow(props: ChatWindowProps) {
@@ -68,6 +71,14 @@ export function ChatWindow(props: ChatWindowProps) {
           <button type="button" className={`voice-toggle ${props.liveActive ? "is-active" : ""}`} disabled={!props.liveAvailable || props.liveConnecting} onClick={props.onLiveToggle} aria-pressed={props.liveActive}>
             <span aria-hidden="true">{props.liveConnecting ? "⋯" : props.liveActive ? "◉" : "◌"}</span><span className="voice-label">{props.liveConnecting ? "Conectando…" : props.liveActive ? "Ao vivo" : "Conversa ao vivo"}</span>
           </button>
+          <label className="language-picker">
+            <span className="sr-only">Idioma da conversa ao vivo</span>
+            <select value={props.language} disabled={props.liveActive || props.liveConnecting} onChange={(event) => props.onLanguageChange(event.target.value as VoiceLanguage)}>
+              <option value="pt-BR">PT-BR</option>
+              <option value="en-US">EN-US</option>
+              <option value="es-ES">ES-ES</option>
+            </select>
+          </label>
         </div>
       </header>
 

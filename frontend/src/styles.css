@@ -123,6 +123,8 @@ button { cursor: pointer; }
   transition: .2s ease;
 }
 .voice-toggle:hover { color: #dffaff; border-color: rgba(var(--accent-rgb), .55); }
+.language-picker select { padding: 8px 7px; color: #9fc3cb; border: 1px solid rgba(var(--accent-rgb), .22); border-radius: 4px; background: rgba(5, 21, 28, .9); font-size: .68rem; }
+.language-picker select:disabled { opacity: .55; }
 .voice-toggle.is-active { color: #031014; background: var(--accent); border-color: var(--accent); box-shadow: 0 0 24px rgba(var(--accent-rgb), .22); }
 .voice-toggle:disabled { cursor: not-allowed; color: #50676e; border-color: #1c343c; background: rgba(4, 15, 20, .72); box-shadow: none; }
 
