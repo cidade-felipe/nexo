@@ -21,6 +21,7 @@ interface ChatWindowProps {
   onStopVoice: () => void;
   liveAvailable: boolean;
   liveActive: boolean;
+  liveSpeaking: boolean;
   onLiveToggle: () => void;
 }
 
@@ -34,7 +35,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const latestUser = [...props.messages].reverse().find((message) => message.role === "user");
   const mode: RobotMode = latestAssistant?.status === "error" || props.voiceStatus === "error"
     ? "error"
-    : props.voiceStatus === "speaking"
+    : props.voiceStatus === "speaking" || props.liveSpeaking
       ? "speaking"
       : props.isResponding || props.voiceStatus === "generating"
         ? "thinking"

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export function useVoiceLive() {
   const [available, setAvailable] = useState(false);
   const [active, setActive] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -29,6 +30,7 @@ export function useVoiceLive() {
       audioRef.current.remove();
       audioRef.current = null;
     }
+    setSpeaking(false);
     setActive(false);
   }, []);
 
@@ -53,6 +55,9 @@ export function useVoiceLive() {
           const audio = new Audio();
           audio.autoplay = true;
           audio.setAttribute("playsinline", "true");
+          audio.onplaying = () => setSpeaking(true);
+          audio.onpause = () => setSpeaking(false);
+          audio.onended = () => setSpeaking(false);
           audioRef.current = audio;
         }
         if (audioRef.current.srcObject !== remoteStream) audioRef.current.srcObject = remoteStream;
@@ -85,5 +90,5 @@ export function useVoiceLive() {
   }, [active, stop]);
 
   useEffect(() => stop, [stop]);
-  return { available, active, error, toggle, stop };
+  return { available, active, speaking, error, toggle, stop };
 }
