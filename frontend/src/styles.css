@@ -249,8 +249,9 @@ button { cursor: pointer; }
 .markdown-text em { color: #b9e9f2; }
 .markdown-text code { padding: 2px 5px; color: #9ceeff; border: 1px solid rgba(var(--accent-rgb), .2); border-radius: 3px; background: rgba(0, 0, 0, .25); font-family: "Cascadia Mono", monospace; font-size: .88em; }
 .markdown-text h2, .markdown-text h3, .markdown-text h4 { margin: 8px 0 3px; color: #e9fbff; text-align: left; }
-.markdown-list-item { display: flex; gap: 8px; margin: 4px 0; }
-.markdown-list-item > span { color: var(--accent); }
+.markdown-list-item { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 5px; margin: 4px 0; }
+.markdown-list-bullet { color: var(--accent); }
+.markdown-small-space { height: 5px; }
 .caption-error { border-color: rgba(255, 123, 104, .45); }
 
 .stream-cursor { display: inline-block; width: 6px; height: 13px; margin: 4px 0 0 5px; vertical-align: text-bottom; background: var(--accent); animation: blink .8s infinite; }
@@ -276,7 +277,7 @@ button { cursor: pointer; }
 .interaction-dock {
   position: relative;
   z-index: 8;
-  width: min(820px, calc(100% - 32px));
+  width: min(980px, calc(100% - 32px));
   margin: 0 auto;
   padding: 10px 0 22px;
 }
@@ -306,7 +307,7 @@ button { cursor: pointer; }
 .image-preview img { width: 42px; height: 42px; object-fit: cover; border-radius: 3px; border: 1px solid rgba(var(--accent-rgb), .4); }
 .image-preview button { width: 22px; height: 22px; padding: 0; color: #ff9b8d; border: 0; background: transparent; font-size: 1.15rem; line-height: 1; }
 .message-input:focus-within { border-color: rgba(var(--accent-rgb), .62); box-shadow: 0 16px 55px rgba(0, 0, 0, .48), 0 0 28px rgba(var(--accent-rgb), .1); }
-.message-input textarea { flex: 1; min-height: 26px; resize: none; padding: 7px 0; color: #e7fbff; border: 0; outline: 0; background: transparent; }
+.message-input textarea { flex: 1; min-height: 44px; max-height: 150px; resize: vertical; padding: 7px 0; color: #e7fbff; border: 0; outline: 0; background: transparent; }
 .message-input textarea::placeholder { color: #4c6b74; }
 .message-input button { padding: 8px 20px; color: #031015; font-weight: 800; border: 0; border-radius: 5px; background: var(--accent); box-shadow: 0 0 22px rgba(var(--accent-rgb), .16); text-transform: uppercase; font-size: .7rem; letter-spacing: .08em; }
 .message-input button:disabled { cursor: default; opacity: .28; }

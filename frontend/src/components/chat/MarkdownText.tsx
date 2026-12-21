@@ -15,8 +15,8 @@ export function MarkdownText({ text }: { text: string }) {
   return <div className="markdown-text">{lines.map((line, index) => {
     const bullet = line.match(/^\s*[-*]\s+(.*)$/);
     const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
-    if (bullet || numbered) return <div className="markdown-list-item" key={index}><span aria-hidden="true">{numbered ? "•" : "•"}</span>{inline((bullet ?? numbered)![1])}</div>;
-    if (!line.trim()) return <br key={index} />;
+    if (bullet || numbered) return <div className="markdown-list-item" key={index}><span className="markdown-list-bullet" aria-hidden="true">•</span><span className="markdown-list-content">{inline((bullet ?? numbered)![1])}</span></div>;
+    if (!line.trim()) return <div className="markdown-small-space" key={index} />;
     if (line.startsWith("### ")) return <h4 key={index}>{inline(line.slice(4))}</h4>;
     if (line.startsWith("## ")) return <h3 key={index}>{inline(line.slice(3))}</h3>;
     if (line.startsWith("# ")) return <h2 key={index}>{inline(line.slice(2))}</h2>;
