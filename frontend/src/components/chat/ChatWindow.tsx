@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 
 import type { ChatMessage } from "../../types/chat";
 import type { TTSStatus } from "../../types/tts";
+import { RobotAvatar, type RobotMode } from "../voice/RobotAvatar";
 import { SpeakingIndicator } from "../voice/SpeakingIndicator";
 import { VoiceToggle } from "../voice/VoiceToggle";
 import { MessageBubble } from "./MessageBubble";
@@ -20,33 +21,94 @@ interface ChatWindowProps {
 }
 
 export function ChatWindow(props: ChatWindowProps) {
-  const endRef = useRef<HTMLDivElement>(null);
+  const historyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (historyRef.current) historyRef.current.scrollTop = historyRef.current.scrollHeight;
   }, [props.messages]);
+
+  const latestAssistant = [...props.messages].reverse().find((message) => message.role === "assistant");
+  const latestUser = [...props.messages].reverse().find((message) => message.role === "user");
+  const mode: RobotMode = latestAssistant?.status === "error" || props.voiceStatus === "error"
+    ? "error"
+    : props.voiceStatus === "speaking"
+      ? "speaking"
+      : props.isResponding || props.voiceStatus === "generating"
+        ? "thinking"
+        : "idle";
+  const responseText = latestAssistant?.content
+    || (props.isResponding ? "Analisando sua solicitação…" : "Sistemas online. Como posso ajudar?");
+  const statusLabel = mode === "speaking"
+    ? "TRANSMITINDO"
+    : mode === "thinking"
+      ? "PROCESSANDO"
+      : mode === "error"
+        ? "ATENÇÃO NECESSÁRIA"
+        : "SISTEMAS ONLINE";
+
   return (
-    <main className="chat-shell">
-      <header className="chat-header">
-        <div>
-          <span className="eyebrow">ASSISTENTE PESSOAL</span>
-          <h1>NEXO</h1>
+    <main className={`nexo-shell nexo-mode-${mode}`}>
+      <div className="ambient-grid" aria-hidden="true" />
+      <header className="nexo-header">
+        <div className="brand-lockup">
+          <span className="brand-mark" aria-hidden="true">N</span>
+          <div>
+            <span className="eyebrow">ASSISTENTE COGNITIVO</span>
+            <h1>NEXO <small>OS 01</small></h1>
+          </div>
         </div>
-        <VoiceToggle enabled={props.voiceEnabled} onToggle={props.onVoiceToggle} />
+        <div className="header-controls">
+          <span className="system-status"><i />{statusLabel}</span>
+          <VoiceToggle enabled={props.voiceEnabled} onToggle={props.onVoiceToggle} />
+        </div>
       </header>
-      <SpeakingIndicator status={props.voiceStatus} error={props.voiceError} onStop={props.onStopVoice} />
-      <section className="messages" aria-live="polite" aria-busy={props.isResponding}>
-        {props.messages.length === 0 && (
-          <div className="empty-state"><strong>Sistemas online.</strong><p>Como posso ajudar?</p></div>
-        )}
-        {props.messages.map((message) => <MessageBubble key={message.id} message={message} />)}
-        <div ref={endRef} />
+
+      <section className="robot-stage" aria-live="polite" aria-busy={props.isResponding}>
+        <div className="stage-data stage-data-left" aria-hidden="true">
+          <span>NÚCLEO</span><strong>NEXO</strong><i />
+          <span>SESSÃO</span><strong>LOCAL</strong><i />
+        </div>
+        <RobotAvatar mode={mode} />
+        <div className="stage-data stage-data-right" aria-hidden="true">
+          <span>VOZ</span><strong>{props.voiceEnabled ? "ATIVA" : "STANDBY"}</strong><i />
+          <span>RESPOSTA</span><strong>{props.isResponding ? "ATIVA" : "PRONTA"}</strong><i />
+        </div>
+        <div className={`nexo-caption ${latestAssistant?.status === "error" ? "caption-error" : ""}`}>
+          {latestUser && <span className="last-command">VOCÊ &nbsp;·&nbsp; {latestUser.content}</span>}
+          <div className="caption-speaker"><i /> NEXO</div>
+          <p>{responseText}</p>
+          {latestAssistant?.status === "streaming" && <span className="stream-cursor" aria-label="Resposta em andamento" />}
+        </div>
+        <SpeakingIndicator status={props.voiceStatus} error={props.voiceError} onStop={props.onStopVoice} />
       </section>
+
       {props.isResponding && (
         <button type="button" className="stop-response" onClick={props.onStopResponse}>
-          Interromper resposta
+          <span aria-hidden="true">■</span> Interromper processamento
         </button>
       )}
-      <MessageInput onSend={props.onSend} />
+
+      <div className="interaction-dock">
+        {props.messages.length === 0 && (
+          <div className="suggestion-row" aria-label="Sugestões de conversa">
+            <button type="button" onClick={() => void props.onSend("Organize as prioridades do meu dia.")}>Organizar meu dia</button>
+            <button type="button" onClick={() => void props.onSend("Explique um assunto complexo de forma simples.")}>Explicar um tema</button>
+            <button type="button" onClick={() => void props.onSend("Ajude-me a tomar uma decisão.")}>Analisar uma decisão</button>
+          </div>
+        )}
+        <MessageInput onSend={props.onSend} />
+      </div>
+
+      <details className="history-panel">
+        <summary>
+          <span>Memória da sessão</span>
+          <b>{props.messages.length}</b>
+        </summary>
+        <div className="history-list" ref={historyRef}>
+          {props.messages.length === 0
+            ? <p className="history-empty">Nenhuma interação registrada.</p>
+            : props.messages.map((message) => <MessageBubble key={message.id} message={message} />)}
+        </div>
+      </details>
     </main>
   );
 }

@@ -13,7 +13,7 @@ export function VoiceToggle({ enabled, onToggle }: VoiceToggleProps) {
       onClick={onToggle}
     >
       <span aria-hidden="true">{enabled ? "◉" : "○"}</span>
-      Voz {enabled ? "ativada" : "desativada"}
+      <span className="voice-label">Voz {enabled ? "ativada" : "desativada"}</span>
     </button>
   );
 }

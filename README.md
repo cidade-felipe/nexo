@@ -1,6 +1,6 @@
 # NEXO
 
-Assistente pessoal com chat em streaming pelo Azure OpenAI e leitura opcional das respostas pelo Azure Speech Text-to-Speech. O frontend usa React, Vite e TypeScript; o backend usa FastAPI.
+Assistente pessoal com presença robótica animada, conversa em streaming pelo Azure OpenAI e leitura opcional das respostas pelo Azure Speech Text-to-Speech. O frontend usa React, Vite e TypeScript; o backend usa FastAPI.
 
 ## Configuração
 

@@ -71,6 +71,9 @@ FILES: dict[str, str] = {
    "frontend/src/components/voice/SpeakingIndicator.tsx": _stub(
       "implementar o indicador visual de geração/reprodução do áudio."
    ),
+   "frontend/src/components/voice/RobotAvatar.tsx": _stub(
+      "implementar a presença visual animada do NEXO."
+   ),
    # Frontend: estado e comunicação com o backend
    "frontend/src/hooks/useChat.ts": _stub(
       "implementar o estado e o fluxo de mensagens do chat."
