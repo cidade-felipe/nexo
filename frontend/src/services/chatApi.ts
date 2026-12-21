@@ -11,7 +11,7 @@ export async function streamChat(
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     body: JSON.stringify({
-      messages: messages.map(({ role, content }) => ({ role, content })),
+      messages: messages.map(({ role, content, imageData }) => ({ role, content, ...(imageData ? { image_data: imageData } : {}) })),
     }),
     signal,
   });

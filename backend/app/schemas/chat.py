@@ -9,6 +9,14 @@ class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="forbid")
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1, max_length=12_000)
+    image_data: str | None = Field(default=None, max_length=8_000_000)
+
+    @field_validator("image_data")
+    @classmethod
+    def image_must_be_data_url(cls, value: str | None) -> str | None:
+        if value is not None and not value.startswith(("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,")):
+            raise ValueError("A imagem deve ser JPEG, PNG ou WebP.")
+        return value
 
     @field_validator("content")
     @classmethod

@@ -43,7 +43,7 @@ class AIClient:
             )
         return self._client
 
-    async def stream(self, messages: Sequence[dict[str, str]]) -> AsyncIterator[str]:
+    async def stream(self, messages: Sequence[dict[str, Any]]) -> AsyncIterator[str]:
         try:
             events = await self._get_client().responses.create(
                 model=self.settings.ai_model,

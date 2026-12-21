@@ -24,12 +24,12 @@ export function useChat(options: UseChatOptions = {}) {
     setIsResponding(false);
   }, []);
 
-  const sendMessage = useCallback(async (content: string) => {
+  const sendMessage = useCallback(async (content: string, imageData?: string) => {
     const text = content.trim();
     if (!text) return;
     stopGeneration();
     optionsRef.current.onBeforeSend?.();
-    const userMessage: ChatMessage = { id: crypto.randomUUID(), role: "user", content: text, status: "complete" };
+    const userMessage: ChatMessage = { id: crypto.randomUUID(), role: "user", content: text, imageData, status: "complete" };
     const assistantId = crypto.randomUUID();
     const assistantMessage: ChatMessage = { id: assistantId, role: "assistant", content: "", status: "streaming" };
     const history = [...messages.filter((message) => message.status === "complete"), userMessage];

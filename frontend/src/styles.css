@@ -300,6 +300,8 @@ button { cursor: pointer; }
 .message-input textarea::placeholder { color: #4c6b74; }
 .message-input button { padding: 8px 20px; color: #031015; font-weight: 800; border: 0; border-radius: 5px; background: var(--accent); box-shadow: 0 0 22px rgba(var(--accent-rgb), .16); text-transform: uppercase; font-size: .7rem; letter-spacing: .08em; }
 .message-input button:disabled { cursor: default; opacity: .28; }
+.image-attach { display: grid; place-items: center; width: 32px; color: var(--accent); cursor: pointer; }
+.image-attach input { display: none; }
 .stop-response { position: fixed; z-index: 20; left: 50%; bottom: 102px; transform: translateX(-50%); padding: 7px 12px; color: #a9cad1; border: 1px solid #385966; border-radius: 4px; background: #08171d; font-size: .68rem; }
 
 .history-panel {

@@ -5,6 +5,7 @@ export interface ChatMessage {
   id: string;
   role: MessageAuthor;
   content: string;
+  imageData?: string;
   status: MessageStatus;
 }
 

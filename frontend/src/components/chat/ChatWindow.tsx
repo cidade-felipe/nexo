@@ -12,7 +12,7 @@ import type { VoiceLanguage } from "../../hooks/useVoiceLive";
 interface ChatWindowProps {
   messages: ChatMessage[];
   isResponding: boolean;
-  onSend: (message: string) => Promise<void>;
+  onSend: (message: string, imageData?: string) => Promise<void>;
   onStopResponse: () => void;
   voiceAvailable: boolean;
   voiceEnabled: boolean;
