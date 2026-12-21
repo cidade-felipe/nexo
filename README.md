@@ -5,7 +5,7 @@ Assistente pessoal com interface de chat e leitura das respostas em voz alta usa
 ## Estrutura
 
 - `frontend/`: interface do chat e controles de voz.
-- `backend/`: API do assistente e integração com a Azure Speech.
+- `backend/`: API em Python (FastAPI) do assistente e integração com a Azure Speech.
 - `docs/`: documentação do projeto.
 - `scripts/`: scripts utilitários, incluindo o gerador da estrutura.
 

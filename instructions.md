@@ -1,6 +1,6 @@
 # Tarefa: adicionar síntese de fala (TTS) ao NEXO
 
-Você está trabalhando no repositório do NEXO, um assistente pessoal estilo Jarvis, organizado em frontend e backend separados.
+Você está trabalhando no repositório do NEXO, um assistente pessoal estilo Jarvis, organizado em frontend e backend separados. O backend deve ser em Python, com FastAPI.
 
 ## Objetivo
 
@@ -37,25 +37,29 @@ nexo/
 │   │   └── main.tsx
 │   └── package.json
 ├── backend/
-│   ├── src/
+│   ├── app/
 │   │   ├── config/
-│   │   │   └── env.ts
+│   │   │   ├── __init__.py
+│   │   │   └── env.py
 │   │   ├── routes/
-│   │   │   ├── chatRoutes.ts
-│   │   │   └── ttsRoutes.ts
+│   │   │   ├── __init__.py
+│   │   │   ├── chat_routes.py
+│   │   │   └── tts_routes.py
 │   │   ├── services/
-│   │   │   ├── assistantService.ts
-│   │   │   ├── azureSpeechService.ts
-│   │   │   └── speechTextService.ts
+│   │   │   ├── __init__.py
+│   │   │   ├── assistant_service.py
+│   │   │   ├── azure_speech_service.py
+│   │   │   └── speech_text_service.py
 │   │   ├── middleware/
-│   │   │   └── errorHandler.ts
-│   │   ├── app.ts
-│   │   └── server.ts
+│   │   │   ├── __init__.py
+│   │   │   └── error_handler.py
+│   │   ├── __init__.py
+│   │   └── main.py
 │   ├── tests/
-│   │   ├── azureSpeechService.test.ts
-│   │   ├── speechTextService.test.ts
-│   │   └── ttsRoutes.test.ts
-│   └── package.json
+│   │   ├── test_azure_speech_service.py
+│   │   ├── test_speech_text_service.py
+│   │   └── test_tts_routes.py
+│   └── requirements.txt
 ├── docs/
 ├── scripts/
 │   └── criar_estrutura_nexo.py
@@ -71,7 +75,7 @@ Regras sobre a estrutura:
 - Não crie uma estrutura paralela para a funcionalidade de voz.
 - O `.env` e o `.env.example` ficam somente na raiz do projeto. Não crie arquivos de ambiente dentro de `frontend/` ou `backend/`.
 - Implemente cada responsabilidade no arquivo indicado abaixo.
-- Só crie arquivos novos se forem indispensáveis para a stack funcionar, como arquivos de configuração do TypeScript, do bundler ou o HTML de entrada do frontend. Coloque-os no local convencional de `frontend/` ou `backend/` e justifique no resumo final.
+- Só crie arquivos novos se forem indispensáveis para a stack funcionar, como arquivos de configuração do TypeScript, do bundler ou o HTML de entrada do frontend. Coloque-os no local convencional de `frontend/` ou `backend/` e justifique no resumo final. No backend, siga as convenções Python: módulos em `snake_case`, pacote `app/` e dependências em `backend/requirements.txt`.
 - Se criar ou remover arquivos da estrutura, atualize também `scripts/criar_estrutura_nexo.py` para o gerador continuar reproduzindo a árvore atual. Teste o gerador somente em uma pasta temporária; nunca execute-o com `--force` na raiz do repositório.
 - Preserve alterações não commitadas já existentes. Não reverta trabalho do usuário.
 - Não leia nem imprima valores reais do `.env` da raiz. Use `.env.example` para conhecer os nomes das variáveis.
@@ -91,7 +95,7 @@ Nesta tarefa, não implemente:
 Antes de alterar qualquer arquivo:
 
 1. Verifique o estado do Git.
-2. Leia o README, os dois `package.json`, `.env.example`, os arquivos de configuração existentes e os arquivos da árvore acima.
+2. Leia o README, `frontend/package.json`, `backend/requirements.txt`, `.env.example`, os arquivos de configuração existentes e os arquivos da árvore acima.
 3. Identifique:
    - framework e dependências já definidos no frontend e no backend;
    - se os arquivos contêm implementação real ou apenas comentários TODO;
@@ -100,7 +104,7 @@ Antes de alterar qualquer arquivo:
    - como mensagens são identificadas e como o fim de uma resposta é detectado;
    - convenções atuais de rotas, erros, estado, estilos e testes;
    - variáveis já documentadas no `.env.example` da raiz.
-4. Se o frontend ainda não tiver framework definido, use React + Vite + TypeScript, coerente com os arquivos `.tsx`. Se o backend ainda não tiver framework definido, use Node.js + Express + TypeScript. Se já houver outra stack definida, siga a existente.
+4. Se o frontend ainda não tiver framework definido, use React + Vite + TypeScript, coerente com os arquivos `.tsx`. O backend deve ser em Python com FastAPI e Uvicorn. Se o backend já tiver outro framework Python definido, siga o existente e adapte apenas os nomes internos, mantendo a árvore.
 5. Se o fluxo de chat ainda estiver apenas como TODO, implemente somente o mínimo necessário para a resposta completa do assistente chegar à interface e disparar o TTS, sem trocar o provedor de IA nem inventar uma integração nova com modelo.
 
 Depois dessa análise, implemente a funcionalidade sem esperar aprovação, salvo se existir um bloqueio real ou uma decisão de produto que não possa ser inferida com segurança.
@@ -127,19 +131,18 @@ Depois dessa análise, implemente a funcionalidade sem esperar aprovação, salv
 
 ### Backend
 
-- `backend/src/config/env.ts`: leitura e validação das variáveis do `.env` da raiz do projeto. O caminho do arquivo deve ser resolvido a partir da estrutura do projeto, sem depender da pasta de onde o servidor foi iniciado. A ausência das credenciais da Azure não deve impedir o backend e o chat em texto de iniciarem; ela deve apenas marcar o TTS como não configurado.
-- `backend/src/services/assistantService.ts`: lógica atual do assistente. Não altere modelo, prompt ou personalidade por causa desta tarefa.
-- `backend/src/routes/chatRoutes.ts`: rotas atuais do chat. Preserve o contrato existente.
-- `backend/src/services/speechTextService.ts`: preparação do texto para fala, incluindo remoção de Markdown, links, emojis e blocos de código, normalização básica e divisão de textos longos em trechos adequados aos limites documentados da Azure.
-- `backend/src/services/azureSpeechService.ts`: único arquivo que conversa com a Azure Speech. Deve encapsular autenticação, voz, idioma, formato de áudio, timeout e tradução de erros, sem expor a chave. Também deve montar o SSML com o efeito de voz robótica configurado no ambiente, escapando o texto e validando os valores de prosódia antes de inseri-los no XML.
-- `backend/src/routes/ttsRoutes.ts`: endpoint interno de TTS, preferencialmente `POST /api/tts`, seguindo as convenções de rotas já existentes. Valida a entrada, usa `speechTextService` e `azureSpeechService` e retorna áudio ou erro estruturado.
-- `backend/src/middleware/errorHandler.ts`: tratamento consistente de erros, sem vazar segredos ou detalhes internos sensíveis.
-- `backend/src/app.ts`: registro das rotas de chat e TTS e dos middlewares existentes, incluindo CORS se já fizer parte do projeto.
-- `backend/src/server.ts`: inicialização do servidor usando a porta definida no ambiente.
-- `backend/tests/speechTextService.test.ts`: testes de limpeza e divisão do texto.
-- `backend/tests/azureSpeechService.test.ts`: testes do serviço da Azure usando mocks, sem chamar a API real.
-- `backend/tests/ttsRoutes.test.ts`: testes da rota de TTS, incluindo texto inválido, credenciais ausentes e erro da Azure simulado.
-- `backend/package.json`: dependências e scripts do backend.
+- `backend/app/config/env.py`: leitura e validação das variáveis do `.env` da raiz do projeto, usando `python-dotenv` ou mecanismo equivalente já adotado. O caminho do arquivo deve ser resolvido a partir da estrutura do projeto, por exemplo com `Path(__file__).resolve().parents[3] / ".env"`, sem depender da pasta de onde o servidor foi iniciado. A ausência das credenciais da Azure não deve impedir o backend e o chat em texto de iniciarem; ela deve apenas marcar o TTS como não configurado.
+- `backend/app/services/assistant_service.py`: lógica atual do assistente. Não altere modelo, prompt ou personalidade por causa desta tarefa.
+- `backend/app/routes/chat_routes.py`: rotas atuais do chat em um `APIRouter` do FastAPI. Preserve o contrato existente.
+- `backend/app/services/speech_text_service.py`: preparação do texto para fala, incluindo remoção de Markdown, links, emojis e blocos de código, normalização básica e divisão de textos longos em trechos adequados aos limites documentados da Azure.
+- `backend/app/services/azure_speech_service.py`: único arquivo que conversa com a Azure Speech. Deve encapsular autenticação, voz, idioma, formato de áudio, timeout e tradução de erros, sem expor a chave. Também deve montar o SSML com o efeito de voz robótica configurado no ambiente, escapando o texto e validando os valores de prosódia antes de inseri-los no XML. Se a chamada ao SDK da Azure for síncrona/bloqueante, execute-a fora do event loop, por exemplo com `asyncio.to_thread`, para não travar o FastAPI.
+- `backend/app/routes/tts_routes.py`: endpoint interno de TTS em um `APIRouter`, preferencialmente `POST /api/tts`, seguindo as convenções de rotas já existentes. Valida a entrada com modelos Pydantic, usa `speech_text_service` e `azure_speech_service` e retorna áudio ou erro estruturado.
+- `backend/app/middleware/error_handler.py`: registro dos tratadores de erro do FastAPI, com respostas consistentes e sem vazar segredos ou detalhes internos sensíveis.
+- `backend/app/main.py`: criação da aplicação FastAPI, registro dos routers de chat e TTS, CORS usando `FRONTEND_URL` e tratadores de erro. O servidor deve poder ser iniciado a partir de `backend/` com `uvicorn app.main:app --reload --port 3000`, respeitando a porta configurada quando aplicável.
+- `backend/tests/test_speech_text_service.py`: testes com pytest de limpeza e divisão do texto.
+- `backend/tests/test_azure_speech_service.py`: testes com pytest do serviço da Azure usando mocks, sem chamar a API real.
+- `backend/tests/test_tts_routes.py`: testes com pytest da rota de TTS, incluindo texto inválido, credenciais ausentes e erro da Azure simulado.
+- `backend/requirements.txt`: dependências Python do backend, incluindo FastAPI, Uvicorn, `python-dotenv`, SDK da Azure Speech e ferramentas de teste. Fixe versões compatíveis depois de instalar e validar no ambiente.
 
 ### Raiz, documentação e scripts
 
@@ -156,13 +159,13 @@ Use o Azure Speech Text-to-Speech somente a partir do backend.
 
 - Consulte a documentação oficial da Microsoft antes de implementar.
 - Não invente endpoints, cabeçalhos, formatos de autenticação, nomes de vozes ou parâmetros.
-- Prefira o SDK oficial da Azure para Node.js, se compatível com a stack do backend. Caso contrário, use a API REST oficial documentada.
+- Prefira o SDK oficial da Azure para Python (`azure-cognitiveservices-speech`), se compatível com a stack do backend. Caso contrário, use a API REST oficial documentada.
 - A voz deve ser neural, em português do Brasil e configurável.
 - Use `pt-BR-AntonioNeural` como padrão somente se a documentação atual confirmar sua disponibilidade. Caso contrário, escolha outra voz neural `pt-BR` documentada e informe a escolha no resumo final.
 
 ### Voz mais robótica
 
-O NEXO deve soar mais robótico, em um estilo Jarvis grave e controlado, sem perder a inteligibilidade. Não dependa apenas da troca de voz: gere SSML em `azureSpeechService.ts` usando o elemento `prosody` com os valores configuráveis do ambiente.
+O NEXO deve soar mais robótico, em um estilo Jarvis grave e controlado, sem perder a inteligibilidade. Não dependa apenas da troca de voz: gere SSML em `azure_speech_service.py` usando o elemento `prosody` com os valores configuráveis do ambiente.
 
 Preset padrão recomendado:
 
@@ -183,7 +186,7 @@ Exemplo da estrutura esperada, com o texto já escapado para XML:
 </speak>
 ```
 
-Valide `AZURE_SPEECH_PITCH`, `AZURE_SPEECH_RANGE` e `AZURE_SPEECH_RATE` em `backend/src/config/env.ts`, aceitando somente formatos documentados pela Azure, como percentuais relativos. Nunca insira valores do ambiente ou texto do usuário no SSML sem validação e escape, para evitar quebra ou injeção de XML.
+Valide `AZURE_SPEECH_PITCH`, `AZURE_SPEECH_RANGE` e `AZURE_SPEECH_RATE` em `backend/app/config/env.py`, aceitando somente formatos documentados pela Azure, como percentuais relativos. Nunca insira valores do ambiente ou texto do usuário no SSML sem validação e escape, para evitar quebra ou injeção de XML.
 
 Se algum valor de prosódia estiver ausente, use o preset padrão acima. Se estiver inválido, registre um aviso sem segredos e use o padrão, sem impedir o chat em texto de funcionar.
 
@@ -203,7 +206,7 @@ Regras de segurança:
 
 - Nunca grave chaves reais no código, testes, README ou `.env.example`.
 - Nunca exponha a chave da Azure ao frontend, em variáveis públicas do bundler, em logs ou em mensagens de erro.
-- O frontend chama somente o backend do NEXO; quem chama a Azure é `azureSpeechService.ts`, usando as variáveis lidas pelo backend a partir do `.env` da raiz.
+- O frontend chama somente o backend do NEXO; quem chama a Azure é `azure_speech_service.py`, usando as variáveis lidas pelo backend a partir do `.env` da raiz.
 - Se já existir autenticação no backend, aplique-a também à rota de TTS. Se não existir, não crie um sistema de autenticação nesta tarefa.
 - Valide o texto recebido pela rota e imponha um limite razoável de tamanho.
 
@@ -220,9 +223,9 @@ Salvo se o projeto já tiver convenções diferentes, implemente:
 
 Para respostas longas:
 
-- `speechTextService.ts` deve limpar e dividir o texto em trechos.
+- `speech_text_service.py` deve limpar e dividir o texto em trechos.
 - Os trechos devem ser sintetizados e reproduzidos em sequência, sem sobreposição e com cancelamento entre eles.
-- Não concatene arquivos de áudio de forma improvisada. Se um único áudio não for viável para textos longos, faça o menor ajuste de contrato necessário entre `ttsRoutes.ts`, `ttsApi.ts` e `useTextToSpeech.ts`, documentando a decisão no resumo final.
+- Não concatene arquivos de áudio de forma improvisada. Se um único áudio não for viável para textos longos, faça o menor ajuste de contrato necessário entre `tts_routes.py`, `ttsApi.ts` e `useTextToSpeech.ts`, documentando a decisão no resumo final.
 
 ## 5. Comportamento da interface
 
@@ -242,7 +245,7 @@ Para respostas longas:
 
 ## 6. Preparação do texto para fala
 
-Em `speechTextService.ts`, prepare uma versão falável sem alterar o texto exibido:
+Em `speech_text_service.py`, prepare uma versão falável sem alterar o texto exibido:
 
 - remova marcações de Markdown;
 - não leia blocos de código literalmente; omita-os ou substitua-os por uma indicação breve, como “código omitido”;
@@ -287,8 +290,8 @@ Sem credenciais configuradas, o NEXO deve continuar funcionando normalmente apen
   - texto inválido na rota de TTS;
   - sucesso da rota retornando áudio simulado.
 - Se já houver testes no frontend, cubra ativação/desativação, cancelamento e prevenção de áudios sobrepostos ou atrasados.
-- Execute os scripts existentes de testes, lint, typecheck e build do frontend e do backend que forem aplicáveis.
-- Se esses scripts ainda não existirem nos `package.json`, configure apenas o mínimo necessário para validar o que foi implementado e informe no resumo.
+- Execute os scripts existentes de testes, lint, typecheck e build do frontend que forem aplicáveis. No backend Python, execute `pytest` e uma verificação de sintaxe/importação dos módulos alterados.
+- No frontend, use os scripts do `package.json`. No backend, rode os testes com `pytest` a partir de `backend/` e valide a importação da aplicação FastAPI. Configure apenas o mínimo necessário para validar o que foi implementado e informe no resumo.
 - Corrija apenas problemas causados por esta alteração. Se algo já falhava antes, informe separadamente.
 - Não faça commit nem push, salvo se eu pedir explicitamente.
 
