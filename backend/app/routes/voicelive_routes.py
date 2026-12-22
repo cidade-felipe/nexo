@@ -79,21 +79,30 @@ async def create_offer(request: Request) -> Response:
     if not settings.voicelive_configured:
         raise HTTPException(status_code=503, detail="O Voice Live não está configurado no servidor.")
     offer = (await request.body()).decode("utf-8", errors="strict").strip()
-    if not offer or len(offer) > 200_000:
+    if not offer or len(offer) > 200_000 or not offer.startswith("v=0") or "m=audio" not in offer:
         raise HTTPException(status_code=422, detail="Oferta WebRTC inválida.")
     language = request.headers.get("x-nexo-language", "pt-BR")
     context_session = request.headers.get("x-nexo-context-session", "").strip()
     endpoint = urlparse(settings.azure_voicelive_endpoint)
     if endpoint.scheme != "https" or not endpoint.hostname:
-        raise HTTPException(status_code=503, detail="Configure AZURE_OPENAI_ENDPOINT com o endpoint HTTPS do recurso OpenAI.")
-    if not endpoint.hostname.endswith(".openai.azure.com"):
+        raise HTTPException(status_code=503, detail="Configure AZURE_VOICELIVE_ENDPOINT com o endpoint HTTPS da conta de voz.")
+    endpoint_host = endpoint.hostname.lower()
+    foundry_suffix = ".services.ai.azure.com"
+    if endpoint_host.endswith(foundry_suffix):
+        # Mantém o mesmo recurso Foundry e a mesma chave, usando o alias
+        # Azure OpenAI do recurso para a rota Live WebRTC.
+        resource_name = endpoint_host.removesuffix(foundry_suffix)
+        openai_host = f"{resource_name}.openai.azure.com"
+    elif endpoint_host.endswith(".openai.azure.com"):
+        openai_host = endpoint_host
+    else:
         raise HTTPException(
             status_code=503,
-            detail="GPT-Live 1.2 com vídeo requer o endpoint Azure OpenAI (*.openai.azure.com). O host services.ai usa outra rota e não serve para esta negociação WebRTC.",
+            detail="AZURE_VOICELIVE_ENDPOINT deve ser o endpoint do recurso Foundry (*.services.ai.azure.com) ou Azure OpenAI (*.openai.azure.com).",
         )
     # GPT-Live 1.x usa a API Live v1 do Azure OpenAI, separada da rota
     # Voice Live Realtime usada pelos modelos anteriores.
-    url = f"{endpoint.scheme}://{endpoint.netloc}/openai/v1/live/sessions"
+    url = f"{endpoint.scheme}://{openai_host}/openai/v1/live/sessions"
     try:
         async with httpx.AsyncClient(timeout=30, verify=TLS_CONTEXT) as client:
             instructions = f"{VOICE_LIVE_PROMPT}\nIdioma obrigatório desta sessão: {language}. Use uma única voz e não alterne idiomas durante a resposta."
@@ -122,7 +131,16 @@ async def create_offer(request: Request) -> Response:
         raise HTTPException(status_code=502, detail="Não foi possível conectar ao Voice Live.") from error
     if result.status_code not in (200, 201):
         detail = result.text[:500].replace(settings.azure_voicelive_api_key, "[redacted]")
-        LOGGER.warning("GPT-Live recusou a oferta: status=%s host=%s path=%s body=%s", result.status_code, endpoint.hostname, endpoint.path, detail)
+        LOGGER.warning(
+            "GPT-Live recusou a oferta: status=%s host=%s sdp_chars=%s audio=%s video=%s data=%s body=%s",
+            result.status_code,
+            openai_host,
+            len(offer),
+            "m=audio" in offer,
+            "m=video" in offer,
+            "m=application" in offer,
+            detail,
+        )
         if result.status_code == 404:
             raise HTTPException(
                 status_code=502,

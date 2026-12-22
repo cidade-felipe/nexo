@@ -261,7 +261,11 @@ export function useVoiceLive(language: VoiceLanguage) {
         }, { once: true });
         window.setTimeout(resolve, 3000);
       });
-      const response = await fetch("/api/voicelive/offer", { method: "POST", headers: { "Content-Type": "application/sdp", "X-Nexo-Language": language, "X-Nexo-Context-Session": sessionData.session_id }, body: pc.localDescription?.sdp ?? offer.sdp });
+      const sdp = pc.localDescription?.sdp?.trim();
+      if (!sdp || !sdp.startsWith("v=0") || !sdp.includes("m=audio")) {
+        throw new Error("O navegador não gerou uma oferta WebRTC de áudio válida.");
+      }
+      const response = await fetch("/api/voicelive/offer", { method: "POST", headers: { "Content-Type": "application/sdp", "X-Nexo-Language": language, "X-Nexo-Context-Session": sessionData.session_id }, body: sdp });
       if (!response.ok) {
         const failure = await response.json().catch(() => null) as { detail?: string } | null;
         throw new Error(failure?.detail ?? "O GPT-Live recusou a conexão.");
