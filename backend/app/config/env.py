@@ -211,4 +211,6 @@ def _normalize_foundry_resource_endpoint(value: str) -> str:
     parsed = urlparse(value)
     if parsed.scheme != "https" or not parsed.netloc:
         raise ValueError("AZURE_FAL_VIDEO_ENDPOINT deve ser uma URL HTTPS válida.")
+    if not (parsed.hostname or "").lower().endswith(".services.ai.azure.com"):
+        raise ValueError("AZURE_FAL_VIDEO_ENDPOINT deve usar o host do recurso Foundry, terminado em .services.ai.azure.com.")
     return urlunparse((parsed.scheme, parsed.netloc, "", "", "", "")).rstrip("/")

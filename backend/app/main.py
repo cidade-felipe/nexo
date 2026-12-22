@@ -31,7 +31,13 @@ def create_app() -> FastAPI:
 
     @application.get("/api/health", tags=["system"])
     async def health() -> dict[str, object]:
-        return {"status": "ok", "aiConfigured": settings.ai_configured, "ttsConfigured": settings.tts_configured, "voiceLiveConfigured": settings.voicelive_configured}
+        return {
+            "status": "ok",
+            "aiConfigured": settings.ai_configured,
+            "ttsConfigured": settings.tts_configured,
+            "voiceLiveConfigured": settings.voicelive_configured,
+            "videoConfigured": settings.video_generation_configured,
+        }
 
     return application
 

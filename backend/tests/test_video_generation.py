@@ -1,8 +1,9 @@
 from dataclasses import replace
 import pytest
+import httpx
 from fastapi.testclient import TestClient
 
-from app.config.env import Settings
+from app.config.env import Settings, _normalize_foundry_resource_endpoint
 from app.main import app
 from app.routes.video_routes import get_video_generation_service
 from app.services.ai_client import AIServiceError
@@ -22,6 +23,12 @@ def settings(**changes) -> Settings:
         azure_fal_video_model="video-deployment",
     )
     return replace(base, **changes)
+
+
+def test_foundry_video_endpoint_must_use_services_ai_azure_host():
+    assert _normalize_foundry_resource_endpoint("https://example.services.ai.azure.com/api") == "https://example.services.ai.azure.com"
+    with pytest.raises(ValueError, match="services.ai.azure.com"):
+        _normalize_foundry_resource_endpoint("https://example.openai.azure.com")
 
 
 class FakeResponse:
@@ -74,6 +81,7 @@ async def test_video_generation_sends_prompt_image_and_audio_settings(monkeypatc
     assert call["json"]["image_url"] == image_data
     assert call["json"]["generate_audio"] is True
     assert call["json"]["resolution"] == "720p"
+    assert call["json"]["aspect_ratio"] == "auto"
 
 
 @pytest.mark.asyncio
@@ -86,9 +94,26 @@ async def test_text_to_video_uses_text_route_and_requires_credentials(monkeypatc
     service = VideoGenerationService(settings(), client)
     assert await service.generate("Um robô") == b"mp4-bytes"
     assert client.calls[0][1].endswith("/text-to-video/pro")
+    assert client.calls[0][2]["json"]["aspect_ratio"] == "16:9"
     with pytest.raises(AIServiceError) as caught:
         await VideoGenerationService(settings(azure_fal_video_api_key=""), client).generate("Um robô")
     assert caught.value.code == "video_generation_not_configured"
+
+
+@pytest.mark.asyncio
+async def test_upstream_status_is_logged_without_logging_the_api_key(caplog):
+    class UnauthorizedClient:
+        async def post(self, url, **kwargs):
+            request = httpx.Request("POST", url)
+            response = httpx.Response(401, request=request)
+            response.raise_for_status()
+
+    with pytest.raises(AIServiceError) as caught:
+        await VideoGenerationService(settings(), UnauthorizedClient()).generate("Um robô")
+
+    assert caught.value.code == "video_authentication_failed"
+    assert "stage=submit status=401 host=foundry.example" in caplog.text
+    assert "video-key" not in caplog.text
 
 
 def test_video_route_returns_mp4():
@@ -112,3 +137,9 @@ def test_video_route_rejects_blank_prompt():
     response = TestClient(app).post("/api/videos/generate", json={"prompt": " "})
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "invalid_request"
+
+
+def test_health_exposes_video_configuration_without_credentials():
+    response = TestClient(app).get("/api/health")
+    assert response.status_code == 200
+    assert isinstance(response.json()["videoConfigured"], bool)

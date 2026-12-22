@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 from typing import Any
 from urllib.parse import urlparse
@@ -14,6 +15,7 @@ from app.services.ai_client import AIServiceError
 
 MODEL_PATH = "/providers/falai/v1/lightricks/ltx-2.5"
 IMAGE_DATA_URL = re.compile(r"^data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$")
+LOGGER = logging.getLogger(__name__)
 
 
 class VideoGenerationService:
@@ -25,7 +27,7 @@ class VideoGenerationService:
         if not self.settings.video_generation_configured:
             raise AIServiceError(
                 "video_generation_not_configured",
-                "A geração de vídeo ainda não foi configurada no servidor.",
+                "Configure a chave, o endpoint do recurso Foundry (.services.ai.azure.com) e o nome do deployment de vídeo.",
             )
         if self._client is None:
             self._client = httpx.AsyncClient(
@@ -53,7 +55,9 @@ class VideoGenerationService:
             "prompt": prompt,
             "duration": "6",
             "resolution": "720p",
-            "aspect_ratio": "auto",
+            # The Pro text route accepts only 16:9/9:16; auto is valid for
+            # image-to-video, where the frame determines the aspect ratio.
+            "aspect_ratio": "auto" if image_data else "16:9",
             "generate_audio": True,
         }
         if image_data:
@@ -78,13 +82,33 @@ class VideoGenerationService:
         except AIServiceError:
             raise
         except httpx.TimeoutException as error:
+            LOGGER.warning("Fal-LTX timed out while processing video request.")
             raise AIServiceError("video_generation_timeout", "A geração do vídeo demorou demais para responder.", 504) from error
         except httpx.HTTPStatusError as error:
             status = error.response.status_code
+            request_url = error.request.url
+            path = request_url.path
+            if path.endswith("/status"):
+                stage = "status"
+            elif "/requests/" in path:
+                stage = "result"
+            elif path.endswith(("/text-to-video/pro", "/image-to-video/pro")):
+                stage = "submit"
+            else:
+                stage = "download"
+            LOGGER.warning(
+                "Fal-LTX request failed: stage=%s status=%s host=%s path=%s",
+                stage,
+                status,
+                request_url.host,
+                path,
+            )
             if status in {401, 403}:
-                raise AIServiceError("video_authentication_failed", "As credenciais do modelo de vídeo foram recusadas.", 502) from error
+                raise AIServiceError("video_authentication_failed", f"O Foundry recusou as credenciais de vídeo (HTTP {status}, etapa {stage}).", 502) from error
             if status == 404:
-                raise AIServiceError("video_model_not_found", "O deployment de vídeo não foi encontrado no endpoint configurado.", 502) from error
+                if stage == "download":
+                    raise AIServiceError("video_download_failed", "O Foundry concluiu a solicitação, mas o arquivo de vídeo não pôde ser baixado.", 502) from error
+                raise AIServiceError("video_model_not_found", f"A rota ou o deployment de vídeo não foi encontrado (HTTP 404, etapa {stage}).", 502) from error
             if status == 429:
                 raise AIServiceError("video_rate_limited", "O serviço de vídeo está temporariamente no limite.", 429) from error
             raise AIServiceError("video_generation_failed", "Não foi possível gerar o vídeo com o serviço configurado.", 502) from error
