@@ -9,7 +9,7 @@ import { MessageBubble } from "./MessageBubble";
 import { MessageInput } from "./MessageInput";
 import { MarkdownText } from "./MarkdownText";
 import type { VoiceLanguage } from "../../hooks/useVoiceLive";
-import type { LiveConversation, LiveTranscriptMessage } from "../../hooks/useVoiceLive";
+import type { LiveConversation, LiveImageStatus, LiveTranscriptMessage } from "../../hooks/useVoiceLive";
 
 interface ChatWindowProps {
   messages: ChatMessage[];
@@ -26,6 +26,7 @@ interface ChatWindowProps {
   liveActive: boolean;
   liveConnecting: boolean;
   liveSpeaking: boolean;
+  liveImageStatus: LiveImageStatus;
   onLiveToggle: () => void;
   liveMessages: LiveTranscriptMessage[];
   liveSessions: LiveConversation[];
@@ -121,6 +122,14 @@ export function ChatWindow(props: ChatWindowProps) {
             <button type="button" onClick={() => void props.onSend("Organize as prioridades do meu dia.")}>Organizar meu dia</button>
             <button type="button" onClick={() => void props.onSend("Explique um assunto complexo de forma simples.")}>Explicar um tema</button>
             <button type="button" onClick={() => void props.onSend("Ajude-me a tomar uma decisão.")}>Analisar uma decisão</button>
+          </div>
+        )}
+        {props.liveImageStatus !== "idle" && (
+          <div className={`image-analysis-progress is-${props.liveImageStatus}`} role={props.liveImageStatus === "sending" ? "progressbar" : "status"} aria-label={props.liveImageStatus === "queued" ? "Imagem aguardando conversa ao vivo" : props.liveImageStatus === "sending" ? "Enviando imagem ao NEXO" : "Imagem enviada para a conversa ao vivo"} aria-busy={props.liveImageStatus === "sending"}>
+            <span className="image-progress-label">
+              {props.liveImageStatus === "queued" ? "Imagem aguardando conexão ao vivo" : props.liveImageStatus === "sending" ? "Enviando imagem para o NEXO…" : "Imagem enviada. Pergunte sobre ela na conversa ao vivo."}
+            </span>
+            {props.liveImageStatus === "sending" && <span className="image-progress-track" aria-hidden="true"><i /></span>}
           </div>
         )}
         <MessageInput onSend={props.onSend} onImageSelected={props.onImageSelected} />

@@ -122,7 +122,7 @@ async def create_offer(request: Request) -> Response:
                     "session": {
                         "model": settings.azure_voicelive_model,
                         "instructions": instructions,
-                        "audio": {"output": {"voice": "marin"}},
+                        "audio": {"output": {"voice": settings.azure_voicelive_voice}},
                         "delegation": {"type": "client"},
                     },
                     "transport": {"type": "webrtc", "sdp": offer},

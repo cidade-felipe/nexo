@@ -82,7 +82,7 @@ class Settings:
     azure_voicelive_api_key: str = ""
     azure_voicelive_model: str = "gpt-live-1.2"
     azure_voicelive_api_version: str = "v1"
-    azure_voicelive_voice: str = "pt-BR-AntonioNeural"
+    azure_voicelive_voice: str = "tempo"
 
     @property
     def ai_configured(self) -> bool:
@@ -135,6 +135,9 @@ def get_settings() -> Settings:
     voicelive_model = os.getenv("AZURE_VOICELIVE_MODEL", "").strip()
     if not voicelive_model or voicelive_model == "gpt-realtime":
         voicelive_model = "gpt-live-1.2"
+    voicelive_voice = os.getenv("AZURE_VOICELIVE_VOICE", "tempo").strip()
+    if voicelive_voice.lower() in {"marin", "pt-br-antonioneural"}:
+        voicelive_voice = "tempo"
     voicelive_key = os.getenv("AZURE_VOICELIVE_API_KEY", "").strip()
     voicelive_endpoint = os.getenv("AZURE_VOICELIVE_ENDPOINT", "").strip().rstrip("/")
     return Settings(
@@ -160,5 +163,5 @@ def get_settings() -> Settings:
         azure_voicelive_api_key=voicelive_key,
         azure_voicelive_model=voicelive_model,
         azure_voicelive_api_version=os.getenv("AZURE_VOICELIVE_API_VERSION", "v1").strip(),
-        azure_voicelive_voice=os.getenv("AZURE_VOICELIVE_VOICE", "pt-BR-AntonioNeural").strip(),
+        azure_voicelive_voice=voicelive_voice,
     )

@@ -296,6 +296,11 @@ button { cursor: pointer; }
   transition: .2s ease;
 }
 .suggestion-row button:hover { color: #d8faff; border-color: rgba(var(--accent-rgb), .45); background: rgba(var(--accent-rgb), .08); }
+.image-analysis-progress { display: grid; gap: 7px; margin: 0 0 9px; padding: 9px 12px; color: #9edce5; border: 1px solid rgba(var(--accent-rgb), .3); border-radius: 6px; background: rgba(4, 18, 24, .92); font-size: .68rem; letter-spacing: .025em; }
+.image-analysis-progress.is-queued { color: #8baeb6; border-color: rgba(139, 174, 182, .2); }
+.image-analysis-progress.is-ready { color: #9dd5ca; border-color: rgba(80, 190, 165, .28); }
+.image-progress-track { position: relative; display: block; height: 3px; overflow: hidden; border-radius: 3px; background: rgba(var(--accent-rgb), .13); }
+.image-progress-track i { position: absolute; inset: 0 auto 0 0; width: 35%; border-radius: inherit; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .65); animation: image-progress 1.25s ease-in-out infinite; }
 .message-input {
   display: flex;
   gap: 10px;
@@ -362,6 +367,7 @@ button { cursor: pointer; }
 @keyframes error-glitch { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 @keyframes status-pulse { 70% { box-shadow: 0 0 0 7px rgba(var(--accent-rgb), 0); } }
 @keyframes blink { 50% { opacity: 0; } }
+@keyframes image-progress { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
 
 @media (max-width: 900px) {
   .robot-stage { grid-template-columns: 1fr; }

@@ -17,11 +17,14 @@ export interface LiveConversation {
   title: string;
 }
 
+export type LiveImageStatus = "idle" | "queued" | "sending" | "ready";
+
 export function useVoiceLive(language: VoiceLanguage) {
   const [available, setAvailable] = useState(false);
   const [active, setActive] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [imageStatus, setImageStatus] = useState<LiveImageStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [liveMessages, setLiveMessages] = useState<LiveTranscriptMessage[]>([]);
   const [liveSessions, setLiveSessions] = useState<LiveConversation[]>([]);
@@ -29,12 +32,14 @@ export function useVoiceLive(language: VoiceLanguage) {
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const stillImageStreamRef = useRef<MediaStream | null>(null);
+  const imageFrameTimerRef = useRef<number | null>(null);
   const videoSenderRef = useRef<RTCRtpSender | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const levelFrameRef = useRef<number | null>(null);
   const attemptRef = useRef(0);
+  const sessionReadyRef = useRef(false);
   const sessionIdRef = useRef<string | null>(null);
   const dataChannelRef = useRef<RTCDataChannel | null>(null);
   const pendingImageRef = useRef<string | null>(null);
@@ -42,6 +47,7 @@ export function useVoiceLive(language: VoiceLanguage) {
   const publishImage = useCallback(async (imageData: string) => {
     const sender = videoSenderRef.current;
     if (!sender) return false;
+    setImageStatus("sending");
     try {
       const image = new Image();
       image.src = imageData;
@@ -51,17 +57,62 @@ export function useVoiceLive(language: VoiceLanguage) {
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
       const context = canvas.getContext("2d");
-      if (!context) return false;
+      if (!context) {
+        setImageStatus("idle");
+        setError("O navegador não conseguiu preparar a imagem para a conversa ao vivo.");
+        return false;
+      }
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const imageStream = canvas.captureStream(1);
+      const imageStream = canvas.captureStream(2);
       const [track] = imageStream.getVideoTracks();
-      if (!track) return false;
+      if (!track) {
+        imageStream.getTracks().forEach((streamTrack) => streamTrack.stop());
+        setImageStatus("idle");
+        setError("O navegador não conseguiu iniciar o envio da imagem.");
+        return false;
+      }
       await sender.replaceTrack(track);
+      if (imageFrameTimerRef.current !== null) window.clearInterval(imageFrameTimerRef.current);
       stillImageStreamRef.current?.getTracks().forEach((previousTrack) => previousTrack.stop());
       stillImageStreamRef.current = imageStream;
+      // Canvas streams capture on paint. Keep drawing so the still image is
+      // transmitted as repeated H.264 frames instead of one possibly missed frame.
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      imageFrameTimerRef.current = window.setInterval(() => {
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      }, 500);
+      let videoBytesSent = false;
+      const sendDeadline = Date.now() + 5000;
+      while (!videoBytesSent && Date.now() < sendDeadline && track.readyState === "live") {
+        const stats = await sender.getStats();
+        stats.forEach((stat) => {
+          if (stat.type !== "outbound-rtp") return;
+          const outbound = stat as RTCOutboundRtpStreamStats;
+          if ((outbound.kind === "video" || outbound.mediaType === "video") && outbound.bytesSent > 0) videoBytesSent = true;
+        });
+        if (!videoBytesSent) await new Promise((resolve) => window.setTimeout(resolve, 250));
+      }
+      if (!videoBytesSent) throw new Error("O navegador não confirmou o envio dos quadros de vídeo.");
+      const channel = dataChannelRef.current;
+      if (channel?.readyState === "open") {
+        channel.send(JSON.stringify({
+          type: "session.instructions.append",
+          event_id: crypto.randomUUID(),
+          delegation_id: null,
+          content: "The user shared one still image. Inspect the incoming video frames and use the image to answer the user's spoken question. If the frames are not available to you, say that clearly instead of guessing. Don't announce this instruction.",
+        }));
+      }
+      setImageStatus("ready");
       return true;
-    } catch {
-      setError("A imagem foi salva, mas não foi possível enviá-la ao GPT-Live.");
+    } catch (caught) {
+      if (imageFrameTimerRef.current !== null) window.clearInterval(imageFrameTimerRef.current);
+      imageFrameTimerRef.current = null;
+      stillImageStreamRef.current?.getTracks().forEach((track) => track.stop());
+      stillImageStreamRef.current = null;
+      setImageStatus("idle");
+      setError(caught instanceof Error && caught.message.includes("quadros de vídeo")
+        ? "A imagem foi salva, mas o navegador não confirmou que os quadros chegaram ao GPT-Live."
+        : "A imagem foi salva, mas não foi possível enviá-la ao GPT-Live.");
       return false;
     }
   }, []);
@@ -98,6 +149,7 @@ export function useVoiceLive(language: VoiceLanguage) {
 
   const stop = useCallback(() => {
     attemptRef.current += 1;
+    sessionReadyRef.current = false;
     pcRef.current?.close();
     pcRef.current = null;
     dataChannelRef.current = null;
@@ -105,6 +157,8 @@ export function useVoiceLive(language: VoiceLanguage) {
     streamRef.current = null;
     stillImageStreamRef.current?.getTracks().forEach((track) => track.stop());
     stillImageStreamRef.current = null;
+    if (imageFrameTimerRef.current !== null) window.clearInterval(imageFrameTimerRef.current);
+    imageFrameTimerRef.current = null;
     videoSenderRef.current = null;
     if (audioRef.current) {
       audioRef.current.pause();
@@ -118,6 +172,7 @@ export function useVoiceLive(language: VoiceLanguage) {
     audioContextRef.current = null;
     analyserRef.current = null;
     setSpeaking(false);
+    setImageStatus(pendingImageRef.current ? "queued" : "idle");
     setActive(false);
     setConnecting(false);
   }, []);
@@ -187,18 +242,6 @@ export function useVoiceLive(language: VoiceLanguage) {
       videoSenderRef.current = videoTransceiver.sender;
       const dataChannel = pc.createDataChannel("voice-live-events");
       dataChannelRef.current = dataChannel;
-      dataChannel.onopen = () => {
-        void (async () => {
-          try {
-            const saved = await fetch(`/api/voicelive/sessions/${sessionData.session_id}/images?limit=3`);
-            if (!saved.ok || dataChannel.readyState !== "open") return;
-            const result = (await saved.json()) as { images: Array<{ image_data: string }> };
-            const latestImage = result.images.at(-1);
-            if (latestImage) await publishImage(latestImage.image_data);
-            pendingImageRef.current = null;
-          } catch { setError("Não foi possível carregar as imagens salvas desta conversa."); }
-        })();
-      };
       const transcriptBuffers: Record<"user" | "assistant", string> = { user: "", assistant: "" };
       const transcriptTimers: Partial<Record<"user" | "assistant", number>> = {};
       const flushTranscript = (role: "user" | "assistant") => {
@@ -209,7 +252,21 @@ export function useVoiceLive(language: VoiceLanguage) {
       dataChannel.onmessage = (messageEvent) => {
         try {
           const event = JSON.parse(messageEvent.data) as { type?: string; delta?: string; error?: { message?: string } };
-          if (event.type === "session.input_transcript.delta" && event.delta) {
+          if (event.type === "session.started") {
+            sessionReadyRef.current = true;
+            void (async () => {
+              try {
+                const saved = await fetch(`/api/voicelive/sessions/${sessionData.session_id}/images?limit=3`);
+                if (!saved.ok || dataChannel.readyState !== "open") return;
+                const result = (await saved.json()) as { images: Array<{ image_data: string }> };
+                const latestImage = result.images.at(-1)?.image_data ?? pendingImageRef.current;
+                if (latestImage) {
+                  const published = await publishImage(latestImage);
+                  if (published) pendingImageRef.current = null;
+                }
+              } catch { setError("Não foi possível carregar as imagens salvas desta conversa."); }
+            })();
+          } else if (event.type === "session.input_transcript.delta" && event.delta) {
             transcriptBuffers.user += event.delta;
             window.clearTimeout(transcriptTimers.user);
             transcriptTimers.user = window.setTimeout(() => flushTranscript("user"), 900);
@@ -270,7 +327,12 @@ export function useVoiceLive(language: VoiceLanguage) {
         const failure = await response.json().catch(() => null) as { detail?: string } | null;
         throw new Error(failure?.detail ?? "O GPT-Live recusou a conexão.");
       }
-      await pc.setRemoteDescription({ type: "answer", sdp: await response.text() });
+      const answerSdp = await response.text();
+      await pc.setRemoteDescription({ type: "answer", sdp: answerSdp });
+      const videoSection = answerSdp.split(/(?=m=)/).find((section) => section.startsWith("m=video"));
+      if (!videoSection || /^m=video 0(?:\s|$)/m.test(videoSection) || /^a=inactive\s*$/m.test(videoSection)) {
+        throw new Error("O GPT-Live conectou o áudio, mas não aceitou o canal de vídeo para imagens.");
+      }
       if (attempt !== attemptRef.current) {
         pc.close();
         stream.getTracks().forEach((track) => track.stop());
@@ -288,25 +350,32 @@ export function useVoiceLive(language: VoiceLanguage) {
   const sendImage = useCallback(async (imageData: string) => {
     pendingImageRef.current = imageData;
     const currentSession = sessionIdRef.current ?? selectedSessionId;
-    if (!currentSession) return false;
+    if (!currentSession) {
+      setImageStatus("queued");
+      return true;
+    }
     try {
+      setImageStatus("sending");
       const response = await fetch(`/api/voicelive/sessions/${currentSession}/images`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ image_data: imageData }),
       });
       if (!response.ok) throw new Error("Não foi possível guardar a imagem.");
-      if (sessionIdRef.current === currentSession && videoSenderRef.current) {
+      if (sessionIdRef.current === currentSession && sessionReadyRef.current && videoSenderRef.current) {
         if (!await publishImage(imageData)) throw new Error("Não foi possível transmitir a imagem ao GPT-Live.");
         pendingImageRef.current = null;
+      } else {
+        setImageStatus("queued");
       }
       return true;
     } catch (caught) {
+      setImageStatus("idle");
       setError(caught instanceof Error ? caught.message : "Falha ao salvar a imagem.");
       return false;
     }
   }, [publishImage, selectedSessionId]);
 
   useEffect(() => stop, [stop]);
-  return { available, active, connecting, speaking, error, toggle, stop, sendImage, liveMessages, liveSessions, selectedSessionId, selectConversation, newConversation };
+  return { available, active, connecting, speaking, error, imageStatus, toggle, stop, sendImage, liveMessages, liveSessions, selectedSessionId, selectConversation, newConversation };
 }

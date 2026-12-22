@@ -28,6 +28,7 @@ export default function App() {
       liveActive={live.active}
       liveConnecting={live.connecting}
       liveSpeaking={live.speaking}
+      liveImageStatus={live.imageStatus}
       onLiveToggle={() => void live.toggle()}
       liveMessages={live.liveMessages}
       liveSessions={live.liveSessions}
