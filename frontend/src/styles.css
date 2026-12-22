@@ -314,6 +314,7 @@ button { cursor: pointer; }
 .image-attach { display: grid; place-items: center; width: 32px; color: var(--accent); cursor: pointer; }
 .image-attach input { display: none; }
 .screen-capture { width: 32px; padding: 0 !important; color: var(--accent) !important; background: transparent !important; box-shadow: none !important; font-size: 1rem !important; }
+.capture-error { padding: 5px 12px; color: #ff9288; font-size: .72rem; }
 .stop-response { position: fixed; z-index: 20; left: 50%; bottom: 102px; transform: translateX(-50%); padding: 7px 12px; color: #a9cad1; border: 1px solid #385966; border-radius: 4px; background: #08171d; font-size: .68rem; }
 
 .history-panel {
