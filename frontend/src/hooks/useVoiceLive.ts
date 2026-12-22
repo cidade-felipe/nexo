@@ -88,8 +88,8 @@ export function useVoiceLive(language: VoiceLanguage) {
         const stats = await sender.getStats();
         stats.forEach((stat) => {
           if (stat.type !== "outbound-rtp") return;
-          const outbound = stat as RTCOutboundRtpStreamStats;
-          if ((outbound.kind === "video" || outbound.mediaType === "video") && outbound.bytesSent > 0) videoBytesSent = true;
+          const outbound = stat as RTCOutboundRtpStreamStats & { mediaType?: string };
+          if ((outbound.kind === "video" || outbound.mediaType === "video") && (outbound.bytesSent ?? 0) > 0) videoBytesSent = true;
         });
         if (!videoBytesSent) await new Promise((resolve) => window.setTimeout(resolve, 250));
       }

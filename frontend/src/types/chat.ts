@@ -6,6 +6,7 @@ export interface ChatMessage {
   role: MessageAuthor;
   content: string;
   imageData?: string;
+  kind?: "image-generation";
   status: MessageStatus;
 }
 

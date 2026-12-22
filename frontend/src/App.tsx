@@ -26,7 +26,9 @@ export default function App() {
     <ChatWindow
       messages={chat.messages}
       isResponding={chat.isResponding}
+      isGeneratingImage={chat.isGeneratingImage}
       onSend={chat.sendMessage}
+      onGenerateImage={chat.generateImage}
       onStopResponse={chat.stopGeneration}
       voiceAvailable={voice.available}
       voiceEnabled={voice.enabled}

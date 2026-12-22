@@ -95,3 +95,28 @@ export function getCopy(language: VoiceLanguage): AppCopy {
 export function isRightToLeft(language: VoiceLanguage): boolean {
   return language === "ar-EG";
 }
+
+export const imageGenerationCopy: Record<VoiceLanguage, {
+  createImage: string;
+  editImage: string;
+  generatingImage: string;
+  imageCreated: string;
+  imageGenerationFailed: string;
+  imageGenerationInterrupted: string;
+  generatedImageAlt: string;
+}> = {
+  "pt-BR": { createImage: "Criar imagem", editImage: "Editar imagem anexada", generatingImage: "NEXO está criando sua imagem…", imageCreated: "Imagem criada.", imageGenerationFailed: "Não foi possível criar a imagem agora.", imageGenerationInterrupted: "Geração da imagem interrompida.", generatedImageAlt: "Imagem criada pelo NEXO" },
+  "en-US": { createImage: "Create image", editImage: "Edit attached image", generatingImage: "NEXO is creating your image…", imageCreated: "Image created.", imageGenerationFailed: "Could not create the image right now.", imageGenerationInterrupted: "Image generation stopped.", generatedImageAlt: "Image created by NEXO" },
+  "es-ES": { createImage: "Crear imagen", editImage: "Editar imagen adjunta", generatingImage: "NEXO está creando tu imagen…", imageCreated: "Imagen creada.", imageGenerationFailed: "No se pudo crear la imagen ahora.", imageGenerationInterrupted: "Generación de imagen interrumpida.", generatedImageAlt: "Imagen creada por NEXO" },
+  "fr-FR": { createImage: "Créer une image", editImage: "Modifier l’image jointe", generatingImage: "NEXO crée votre image…", imageCreated: "Image créée.", imageGenerationFailed: "Impossible de créer l’image pour le moment.", imageGenerationInterrupted: "Création de l’image interrompue.", generatedImageAlt: "Image créée par NEXO" },
+  "de-DE": { createImage: "Bild erstellen", editImage: "Angehängtes Bild bearbeiten", generatingImage: "NEXO erstellt dein Bild…", imageCreated: "Bild erstellt.", imageGenerationFailed: "Das Bild konnte gerade nicht erstellt werden.", imageGenerationInterrupted: "Bilderstellung abgebrochen.", generatedImageAlt: "Von NEXO erstelltes Bild" },
+  "ja-JP": { createImage: "画像を作成", editImage: "添付画像を編集", generatingImage: "NEXOが画像を作成しています…", imageCreated: "画像を作成しました。", imageGenerationFailed: "現在、画像を作成できません。", imageGenerationInterrupted: "画像の作成を中断しました。", generatedImageAlt: "NEXOが作成した画像" },
+  "zh-CN": { createImage: "创建图片", editImage: "编辑附加图片", generatingImage: "NEXO 正在创建图片…", imageCreated: "图片已创建。", imageGenerationFailed: "暂时无法创建图片。", imageGenerationInterrupted: "图片生成已中断。", generatedImageAlt: "NEXO 创建的图片" },
+  "ko-KR": { createImage: "이미지 만들기", editImage: "첨부 이미지 편집", generatingImage: "NEXO가 이미지를 만들고 있습니다…", imageCreated: "이미지를 만들었습니다.", imageGenerationFailed: "지금은 이미지를 만들 수 없습니다.", imageGenerationInterrupted: "이미지 생성이 중단되었습니다.", generatedImageAlt: "NEXO가 만든 이미지" },
+  "tr-TR": { createImage: "Görsel oluştur", editImage: "Ekli görseli düzenle", generatingImage: "NEXO görselinizi oluşturuyor…", imageCreated: "Görsel oluşturuldu.", imageGenerationFailed: "Görsel şu anda oluşturulamadı.", imageGenerationInterrupted: "Görsel oluşturma durduruldu.", generatedImageAlt: "NEXO tarafından oluşturulan görsel" },
+  "ar-EG": { createImage: "إنشاء صورة", editImage: "تعديل الصورة المرفقة", generatingImage: "يقوم NEXO بإنشاء الصورة…", imageCreated: "تم إنشاء الصورة.", imageGenerationFailed: "تعذر إنشاء الصورة الآن.", imageGenerationInterrupted: "تم إيقاف إنشاء الصورة.", generatedImageAlt: "صورة أنشأها NEXO" },
+};
+
+export function getImageCopy(language: VoiceLanguage) {
+  return imageGenerationCopy[language];
+}

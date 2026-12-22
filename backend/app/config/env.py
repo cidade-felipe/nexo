@@ -83,6 +83,9 @@ class Settings:
     azure_voicelive_model: str = "gpt-live-1.2"
     azure_voicelive_api_version: str = "v1"
     azure_voicelive_voice: str = "tempo"
+    azure_openai_image_api_key: str = ""
+    azure_openai_image_endpoint: str = ""
+    azure_openai_image_model: str = "gpt-image-2.6-sunburst"
 
     @property
     def ai_configured(self) -> bool:
@@ -102,6 +105,14 @@ class Settings:
     def voicelive_configured(self) -> bool:
         return all(is_configured_value(value) for value in (
             self.azure_voicelive_endpoint, self.azure_voicelive_api_key, self.azure_voicelive_model,
+        ))
+
+    @property
+    def image_generation_configured(self) -> bool:
+        return all(is_configured_value(value) for value in (
+            self.azure_openai_image_api_key,
+            self.azure_openai_image_endpoint,
+            self.azure_openai_image_model,
         ))
 
 
@@ -132,6 +143,12 @@ def get_settings() -> Settings:
     except ValueError as error:
         LOGGER.warning("%s", error)
         endpoint = ""
+    image_endpoint_value = os.getenv("AZURE_OPENAI_IMAGE_ENDPOINT", "").strip()
+    try:
+        image_endpoint = normalize_azure_openai_endpoint(image_endpoint_value) if image_endpoint_value else endpoint
+    except ValueError:
+        LOGGER.warning("AZURE_OPENAI_IMAGE_ENDPOINT deve ser uma URL HTTPS válida.")
+        image_endpoint = ""
     voicelive_model = os.getenv("AZURE_VOICELIVE_MODEL", "").strip()
     if not voicelive_model or voicelive_model == "gpt-realtime":
         voicelive_model = "gpt-live-1.2"
@@ -164,4 +181,7 @@ def get_settings() -> Settings:
         azure_voicelive_model=voicelive_model,
         azure_voicelive_api_version=os.getenv("AZURE_VOICELIVE_API_VERSION", "v1").strip(),
         azure_voicelive_voice=voicelive_voice,
+        azure_openai_image_api_key=os.getenv("AZURE_OPENAI_IMAGE_API_KEY", "").strip() or os.getenv("AZURE_OPENAI_API_KEY", "").strip(),
+        azure_openai_image_endpoint=image_endpoint,
+        azure_openai_image_model=os.getenv("AZURE_OPENAI_IMAGE_MODEL", "gpt-image-2.6-sunburst").strip(),
     )

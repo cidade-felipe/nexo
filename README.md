@@ -9,6 +9,7 @@ Copie `.env.example` para `.env` somente na raiz e preencha:
 - `AI_PROVIDER=azure_openai`;
 - `AI_MODEL` com o nome do deployment (não necessariamente o nome-base do modelo);
 - `AZURE_OPENAI_API_KEY` e `AZURE_OPENAI_ENDPOINT`;
+- `AZURE_OPENAI_IMAGE_MODEL` com o nome exato do deployment de imagens (padrão `gpt-image-2.6-sunburst`); deixe `AZURE_OPENAI_IMAGE_API_KEY` e `AZURE_OPENAI_IMAGE_ENDPOINT` vazios para reutilizar as credenciais do chat, ou preencha ambos se a implantação estiver em outra conta/recurso;
 - `AI_MAX_OUTPUT_TOKENS` conforme o limite desejado;
 - `AZURE_SPEECH_KEY` e `AZURE_SPEECH_REGION`;
 - `AZURE_SPEECH_ENABLED=true` somente depois que o recurso Azure Speech estiver pronto;
@@ -18,6 +19,8 @@ Copie `.env.example` para `.env` somente na raiz e preencha:
 O backend normaliza o endpoint do Azure OpenAI para `/openai/v1/`. `AZURE_OPENAI_API_VERSION` fica disponível para uma futura alternativa por Chat Completions, mas não é usada pela Responses API v1. Consulte a [Responses API no Azure](https://learn.microsoft.com/azure/ai-services/openai/chatgpt-quickstart?pivots=programming-language-python), a [lista de vozes](https://learn.microsoft.com/azure/ai-services/speech-service/language-support) e a [documentação de prosódia SSML](https://learn.microsoft.com/azure/ai-services/speech-service/speech-synthesis-markup-voice).
 
 Nunca exponha o `.env` ao frontend ou faça commit dele. `AZURE_SPEECH_ENABLED` começa como `false`: nesse modo o controle de voz fica indisponível e o chat em texto continua funcionando normalmente, mesmo que existam valores antigos de Speech. Sem as credenciais do deployment de IA, a API inicia e o chat mostra um erro de configuração.
+
+Para criar uma imagem, escreva a descrição no campo de mensagem e use o botão **✦** ao lado de **Enviar**. Para editar, anexe uma imagem PNG/JPEG, descreva a alteração e use o botão **✎**. A imagem original e o resultado aparecem na conversa. A geração usa o deployment indicado em `AZURE_OPENAI_IMAGE_MODEL`; a chave fica somente no backend.
 
 ## Instalação e execução
 

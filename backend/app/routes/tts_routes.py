@@ -48,7 +48,11 @@ async def synthesize_speech(
         return {"chunks": []}
     audio_chunks = []
     for chunk in chunks:
-        audio = await service.synthesize(chunk, request.language)
+        audio = (
+            await service.synthesize(chunk)
+            if request.language == "pt-BR"
+            else await service.synthesize(chunk, request.language)
+        )
         audio_chunks.append(
             {"contentType": audio.content_type, "data": base64.b64encode(audio.data).decode("ascii")}
         )

@@ -84,6 +84,9 @@ FILES: dict[str, str] = {
    "frontend/src/services/chatApi.ts": _stub(
       "implementar as chamadas de chat para o backend."
    ),
+   "frontend/src/services/imageApi.ts": _stub(
+      "implementar as chamadas de geração de imagem para o backend."
+   ),
    "frontend/src/services/ttsApi.ts": _stub(
       "enviar o texto ao backend e receber o áudio gerado."
    ),
@@ -143,9 +146,15 @@ FILES: dict[str, str] = {
    "backend/app/routes/tts_routes.py": _py_stub(
       "implementar a rota de TTS, por exemplo POST /api/tts."
    ),
+   "backend/app/routes/image_routes.py": _py_stub(
+      "implementar a rota de geração de imagens do NEXO."
+   ),
    "backend/app/services/__init__.py": _py_stub("pacote de serviços do backend."),
    "backend/app/services/assistant_service.py": _py_stub(
       "orquestrar histórico, personalidade e resposta do chatbot."
+   ),
+   "backend/app/services/image_generation_service.py": _py_stub(
+      "integrar a geração de imagens com o deployment configurado."
    ),
    "backend/app/services/ai_client.py": _py_stub(
       "adaptar o provedor de IA configurado, com Azure OpenAI como padrão."
@@ -184,6 +193,12 @@ FILES: dict[str, str] = {
    ),
    "backend/tests/test_chat_routes.py": _py_stub(
       "testar a rota de chat e seus erros com provedor de IA mockado."
+   ),
+   "backend/tests/test_image_generation_service.py": _py_stub(
+      "testar a geração de imagens com o provedor mockado."
+   ),
+   "backend/tests/test_image_routes.py": _py_stub(
+      "testar a rota de geração de imagens."
    ),
    "requirements.txt": (
       "fastapi==0.168.4\n"
@@ -234,6 +249,9 @@ FILES: dict[str, str] = {
       "AZURE_OPENAI_API_KEY=sua-chave-do-azure-openai\n"
       "AZURE_OPENAI_ENDPOINT=https://seu-recurso.openai.azure.com/\n"
       "AZURE_OPENAI_API_VERSION=versao-da-api-azure-openai\n"
+      "AZURE_OPENAI_IMAGE_API_KEY=\n"
+      "AZURE_OPENAI_IMAGE_ENDPOINT=\n"
+      "AZURE_OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst\n"
       "OLLAMA_BASE_URL=http://localhost:11434/v1\n"
       "PORT=3000\n"
       "FRONTEND_URL=http://localhost:5173\n"
