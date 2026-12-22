@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 interface MessageInputProps {
   onSend: (message: string, imageData?: string) => void | Promise<void>;
@@ -9,49 +9,23 @@ export function MessageInput({ onSend, onImageSelected }: MessageInputProps) {
   const [value, setValue] = useState("");
   const [imageData, setImageData] = useState<string>();
   const [screenLive, setScreenLive] = useState(false);
-  const [captureError, setCaptureError] = useState("");
-  const screenStream = useRef<MediaStream | undefined>(undefined);
-  const screenTimer = useRef<number | undefined>(undefined);
-  const stopScreen = () => {
-    if (screenTimer.current !== undefined) window.clearInterval(screenTimer.current);
-    screenTimer.current = undefined;
-    screenStream.current?.getTracks().forEach((track) => track.stop());
-    screenStream.current = undefined;
-    setScreenLive(false);
-  };
-  const captureFrame = (video: HTMLVideoElement) => {
-    if (!video.videoWidth || !video.videoHeight) return;
-    const scale = Math.min(1, 1920 / video.videoWidth, 1080 / video.videoHeight);
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
-    canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const data = canvas.toDataURL("image/jpeg", 0.75);
-    setImageData(data);
-    onImageSelected?.(data);
-  };
-  const startScreen = async () => {
+  const captureScreen = async () => {
     try {
-      setCaptureError("");
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1 }, audio: false });
-      screenStream.current = stream;
-      const video = document.createElement("video");
-      video.srcObject = stream;
-      await video.play();
-      captureFrame(video);
-      screenTimer.current = window.setInterval(() => captureFrame(video), 1000);
-      stream.getVideoTracks()[0].addEventListener("ended", stopScreen, { once: true });
-      setScreenLive(true);
-    } catch (error) {
-      setCaptureError(error instanceof Error ? error.message : "Não foi possível compartilhar a tela.");
+      const response = await fetch("/api/computer/screenshot");
+      if (!response.ok) return;
+      const payload = (await response.json()) as { dataUrl?: string };
+      if (!payload.dataUrl) return;
+      setImageData(payload.dataUrl);
+      onImageSelected?.(payload.dataUrl);
+    } catch {
+      // A captura é opcional; falhas não interrompem a conversa.
     }
   };
   useEffect(() => {
-    return () => {
-      if (screenTimer.current !== undefined) window.clearInterval(screenTimer.current);
-      screenStream.current?.getTracks().forEach((track) => track.stop());
-    };
-  }, []);
+    if (!screenLive) return;
+    const timer = window.setInterval(() => void captureScreen(), 1000);
+    return () => window.clearInterval(timer);
+  }, [screenLive]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const text = value.trim();
@@ -62,7 +36,6 @@ export function MessageInput({ onSend, onImageSelected }: MessageInputProps) {
   };
   return (
     <div className="message-composer">
-      {captureError && <div className="capture-error" role="status">Captura de tela indisponível: {captureError}</div>}
       {imageData && (
         <div className="image-preview" role="status">
           <img src={imageData} alt="Miniatura da imagem anexada" />
@@ -85,7 +58,7 @@ export function MessageInput({ onSend, onImageSelected }: MessageInputProps) {
           }
         }}
       />
-      <button type="button" className="screen-capture" title={screenLive ? "Parar compartilhamento da tela" : "Compartilhar tela com o NEXO"} aria-label={screenLive ? "Parar compartilhamento da tela" : "Compartilhar tela com o NEXO"} onClick={() => { if (screenLive) stopScreen(); else void startScreen(); }}>{screenLive ? "◉" : "▣"}</button>
+      <button type="button" className="screen-capture" title={screenLive ? "Parar atualização da tela" : "Acompanhar tela em tempo real"} aria-label={screenLive ? "Parar atualização da tela" : "Acompanhar tela em tempo real"} onClick={() => { setScreenLive((current) => !current); void captureScreen(); }}>{screenLive ? "◉" : "▣"}</button>
       <label className="image-attach" title="Anexar imagem">
         <span aria-hidden="true">▧</span>
         <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
