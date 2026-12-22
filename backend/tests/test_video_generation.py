@@ -32,9 +32,11 @@ def test_foundry_video_endpoint_must_use_services_ai_azure_host():
 
 
 class FakeResponse:
-    def __init__(self, payload=None, content=b""):
+    def __init__(self, payload=None, content=b"", status_code=200, headers=None):
         self.payload = payload or {}
         self.content = content
+        self.status_code = status_code
+        self.headers = headers or {}
 
     def raise_for_status(self):
         return None
@@ -44,8 +46,9 @@ class FakeResponse:
 
 
 class FakeHttpClient:
-    def __init__(self):
+    def __init__(self, video_url="https://fal.media/video.mp4"):
         self.calls = []
+        self.video_url = video_url
 
     async def post(self, url, **kwargs):
         self.calls.append(("post", url, kwargs))
@@ -56,7 +59,7 @@ class FakeHttpClient:
         if url.endswith("/status"):
             return FakeResponse({"status": "COMPLETED"})
         if url.endswith("request-123"):
-            return FakeResponse({"video": {"url": "https://fal.media/video.mp4"}})
+            return FakeResponse({"video": {"url": self.video_url}})
         return FakeResponse(content=b"mp4-bytes")
 
 
@@ -84,6 +87,7 @@ async def test_video_generation_sends_prompt_image_and_audio_settings(monkeypatc
     assert call["json"]["duration"] == 6
     assert isinstance(call["json"]["duration"], int)
     assert call["json"]["aspect_ratio"] == "auto"
+    assert client.calls[-1][2]["headers"] is None
 
 
 @pytest.mark.asyncio
@@ -98,6 +102,64 @@ async def test_text_to_video_uses_text_route_and_requires_credentials(monkeypatc
     assert client.calls[0][1].endswith("/text-to-video/pro")
     assert client.calls[0][2]["json"]["aspect_ratio"] == "16:9"
     assert client.calls[0][2]["json"]["duration"] == 6
+
+
+@pytest.mark.asyncio
+async def test_foundry_asset_download_keeps_api_key_on_same_host():
+    client = FakeHttpClient("https://foundry.example/providers/falai/v1/assets/video-id/file-id")
+    service = VideoGenerationService(settings(), client)
+
+    result = await service.generate("Um robô")
+
+    assert result == b"mp4-bytes"
+    download_call = client.calls[-1]
+    assert download_call[0] == "get"
+    assert download_call[2]["headers"] == {"api-key": "video-key"}
+
+
+@pytest.mark.asyncio
+async def test_foundry_asset_redirect_does_not_forward_key_to_external_host():
+    class RedirectingHttpClient(FakeHttpClient):
+        async def get(self, url, **kwargs):
+            self.calls.append(("get", url, kwargs))
+            if "/assets/" in url:
+                return FakeResponse(status_code=302, headers={"location": "https://cdn.example/video.mp4"})
+            if url.endswith("/status"):
+                return FakeResponse({"status": "COMPLETED"})
+            if url.endswith("request-123"):
+                return FakeResponse({"video": {"url": "https://foundry.example/providers/falai/v1/assets/video-id/file-id"}})
+            return FakeResponse(content=b"mp4-bytes")
+
+    client = RedirectingHttpClient()
+    result = await VideoGenerationService(settings(), client).generate("Um robô")
+
+    assert result == b"mp4-bytes"
+    assert client.calls[-2][2]["headers"] == {"api-key": "video-key"}
+    assert client.calls[-1][2]["headers"] is None
+
+
+@pytest.mark.asyncio
+async def test_video_status_polling_allows_up_to_ten_minutes(monkeypatch):
+    async def no_wait(_seconds):
+        return None
+
+    class PendingClient:
+        def __init__(self):
+            self.polls = 0
+
+        async def get(self, url, **kwargs):
+            self.polls += 1
+            return FakeResponse({"status": "IN_PROGRESS"})
+
+    monkeypatch.setattr("app.services.video_generation_service.asyncio.sleep", no_wait)
+    client = PendingClient()
+    service = VideoGenerationService(settings(), client)
+
+    with pytest.raises(AIServiceError) as caught:
+        await service._wait_for_video(client, "https://foundry.example/providers/falai/v1/lightricks/ltx-2.5", "request-123")
+
+    assert caught.value.code == "video_generation_timeout"
+    assert client.polls == 120
     with pytest.raises(AIServiceError) as caught:
         await VideoGenerationService(settings(azure_fal_video_api_key=""), client).generate("Um robô")
     assert caught.value.code == "video_generation_not_configured"

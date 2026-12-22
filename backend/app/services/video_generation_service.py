@@ -6,7 +6,7 @@ import asyncio
 import logging
 import re
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
@@ -15,6 +15,8 @@ from app.services.ai_client import AIServiceError
 
 MODEL_PATH = "/providers/falai/v1/lightricks/ltx-2.5"
 IMAGE_DATA_URL = re.compile(r"^data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$")
+VIDEO_POLL_INTERVAL_SECONDS = 5
+VIDEO_MAX_POLL_ATTEMPTS = 120
 LOGGER = logging.getLogger(__name__)
 
 
@@ -74,11 +76,7 @@ class VideoGenerationService:
             if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", request_id):
                 raise AIServiceError("video_generation_failed", "O serviço não retornou um identificador de vídeo válido.")
             video_url = await self._wait_for_video(client, endpoint, request_id)
-            video_response = await client.get(video_url, timeout=120.0, follow_redirects=True)
-            video_response.raise_for_status()
-            if not video_response.content:
-                raise AIServiceError("video_generation_empty", "O serviço retornou um vídeo vazio.")
-            return video_response.content
+            return await self._download_video(client, video_url)
         except AIServiceError:
             raise
         except httpx.TimeoutException as error:
@@ -142,8 +140,8 @@ class VideoGenerationService:
             raise AIServiceError("video_generation_unavailable", "O serviço de vídeo está temporariamente indisponível.", 502) from error
 
     async def _wait_for_video(self, client: Any, endpoint: str, request_id: str) -> str:
-        for _ in range(60):
-            await asyncio.sleep(3)
+        for _ in range(VIDEO_MAX_POLL_ATTEMPTS):
+            await asyncio.sleep(VIDEO_POLL_INTERVAL_SECONDS)
             response = await client.get(
                 f"{endpoint}/requests/{request_id}/status",
                 headers=self._headers,
@@ -164,6 +162,32 @@ class VideoGenerationService:
             if state in {"FAILED", "CANCELLED"}:
                 raise AIServiceError("video_generation_failed", "O serviço não conseguiu concluir a geração do vídeo.")
         raise AIServiceError("video_generation_timeout", "A geração do vídeo excedeu o tempo limite.", 504)
+
+    async def _download_video(self, client: Any, video_url: str) -> bytes:
+        current_url = video_url
+        foundry_host = urlparse(self.settings.azure_fal_video_endpoint).netloc.lower()
+        for _ in range(6):
+            current_parts = urlparse(current_url)
+            if current_parts.scheme != "https" or not current_parts.netloc:
+                raise AIServiceError("video_result_invalid", "O serviço retornou um endereço de vídeo inválido.")
+            headers = {"api-key": self.settings.azure_fal_video_api_key} if current_parts.netloc.lower() == foundry_host else None
+            response = await client.get(
+                current_url,
+                headers=headers,
+                timeout=120.0,
+                follow_redirects=False,
+            )
+            if response.status_code in {301, 302, 303, 307, 308}:
+                location = response.headers.get("location")
+                if not location:
+                    raise AIServiceError("video_download_failed", "O serviço retornou um redirecionamento de vídeo inválido.")
+                current_url = urljoin(current_url, location)
+                continue
+            response.raise_for_status()
+            if not response.content:
+                raise AIServiceError("video_generation_empty", "O serviço retornou um vídeo vazio.")
+            return response.content
+        raise AIServiceError("video_download_failed", "O download do vídeo excedeu o limite de redirecionamentos.", 502)
 
 
 def _safe_error_field(value: object) -> str:
