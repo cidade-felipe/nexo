@@ -248,6 +248,10 @@ button { cursor: pointer; }
 .markdown-text strong { color: #f2fdff; font-weight: 750; }
 .markdown-text em { color: #b9e9f2; }
 .markdown-text code { padding: 2px 5px; color: #9ceeff; border: 1px solid rgba(var(--accent-rgb), .2); border-radius: 3px; background: rgba(0, 0, 0, .25); font-family: "Cascadia Mono", monospace; font-size: .88em; }
+.markdown-code-block { margin: 10px 0; overflow: hidden; border: 1px solid rgba(var(--accent-rgb), .24); border-radius: 6px; background: rgba(0, 8, 12, .78); text-align: left; }
+.markdown-code-language { padding: 5px 10px; color: #77aeb8; border-bottom: 1px solid rgba(var(--accent-rgb), .16); font-family: "Cascadia Mono", monospace; font-size: .68rem; text-transform: lowercase; }
+.markdown-code-block pre { max-width: 100%; margin: 0; padding: 12px; overflow: auto; color: #c8f3f7; font-family: "Cascadia Mono", Consolas, monospace; font-size: .78rem; line-height: 1.5; white-space: pre; scrollbar-width: thin; scrollbar-color: rgba(var(--accent-rgb), .4) transparent; }
+.markdown-code-block pre code { padding: 0; color: inherit; border: 0; background: transparent; font: inherit; }
 .markdown-text h2, .markdown-text h3, .markdown-text h4 { margin: 8px 0 3px; color: #e9fbff; text-align: left; }
 .markdown-list-item { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 5px; margin: 4px 0; }
 .markdown-list-bullet { color: var(--accent); }
