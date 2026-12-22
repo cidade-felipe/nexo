@@ -149,12 +149,18 @@ FILES: dict[str, str] = {
    "backend/app/routes/image_routes.py": _py_stub(
       "implementar a rota de geração de imagens do NEXO."
    ),
+   "backend/app/routes/video_routes.py": _py_stub(
+      "implementar a rota de geração de vídeos do NEXO."
+   ),
    "backend/app/services/__init__.py": _py_stub("pacote de serviços do backend."),
    "backend/app/services/assistant_service.py": _py_stub(
       "orquestrar histórico, personalidade e resposta do chatbot."
    ),
    "backend/app/services/image_generation_service.py": _py_stub(
       "integrar a geração de imagens com o deployment configurado."
+   ),
+   "backend/app/services/video_generation_service.py": _py_stub(
+      "integrar a geração de vídeos com o deployment Fal configurado."
    ),
    "backend/app/services/ai_client.py": _py_stub(
       "adaptar o provedor de IA configurado, com Azure OpenAI como padrão."
@@ -200,6 +206,9 @@ FILES: dict[str, str] = {
    "backend/tests/test_image_routes.py": _py_stub(
       "testar a rota de geração de imagens."
    ),
+   "backend/tests/test_video_generation.py": _py_stub(
+      "testar a geração e a rota de vídeos com o provedor mockado."
+   ),
    "requirements.txt": (
       "fastapi==0.168.4\n"
       "uvicorn[standard]==0.58.0\n"
@@ -229,6 +238,12 @@ FILES: dict[str, str] = {
       "AZURE_OPENAI_API_KEY=\n"
       "AZURE_OPENAI_ENDPOINT=\n"
       "AZURE_OPENAI_API_VERSION=\n"
+      "AZURE_OPENAI_IMAGE_API_KEY=\n"
+      "AZURE_OPENAI_IMAGE_ENDPOINT=\n"
+      "AZURE_OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst\n"
+      "AZURE_FAL_VIDEO_API_KEY=\n"
+      "AZURE_FAL_VIDEO_ENDPOINT=\n"
+      "AZURE_FAL_VIDEO_MODEL=Fal-LTX-2.5-Pro\n"
       "OLLAMA_BASE_URL=http://localhost:11434/v1\n"
       "PORT=3000\n"
       "FRONTEND_URL=http://localhost:5173\n"
@@ -252,6 +267,9 @@ FILES: dict[str, str] = {
       "AZURE_OPENAI_IMAGE_API_KEY=\n"
       "AZURE_OPENAI_IMAGE_ENDPOINT=\n"
       "AZURE_OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst\n"
+      "AZURE_FAL_VIDEO_API_KEY=sua_chave_de_api_do_foundry\n"
+      "AZURE_FAL_VIDEO_ENDPOINT=https://seu-recurso.services.ai.azure.com\n"
+      "AZURE_FAL_VIDEO_MODEL=Fal-LTX-2.5-Pro\n"
       "OLLAMA_BASE_URL=http://localhost:11434/v1\n"
       "PORT=3000\n"
       "FRONTEND_URL=http://localhost:5173\n"

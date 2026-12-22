@@ -22,6 +22,8 @@ Nunca exponha o `.env` ao frontend ou faça commit dele. `AZURE_SPEECH_ENABLED` 
 
 Para criar uma imagem, escreva a descrição no campo de mensagem e use o botão **✦** ao lado de **Enviar**. Para editar, anexe uma imagem PNG/JPEG, descreva a alteração e use o botão **✎**. A imagem original e o resultado aparecem na conversa. A geração usa o deployment indicado em `AZURE_OPENAI_IMAGE_MODEL`; a chave fica somente no backend.
 
+Para gerar vídeo, escreva uma descrição e use o botão **▶**; anexe também uma imagem para animá-la. O NEXO envia a requisição ao deployment Fal-LTX-2.5-Pro e reproduz o MP4 com o áudio sincronizado. Configure `AZURE_FAL_VIDEO_API_KEY`, `AZURE_FAL_VIDEO_ENDPOINT` (host do recurso Foundry) e `AZURE_FAL_VIDEO_MODEL` (nome do deployment). O padrão gera 6 segundos em 720p com áudio. O vídeo é retornado pelo backend como MP4 e não fica salvo após a sessão. A integração Fal no Foundry está em preview e envia os dados à infraestrutura operada pela Fal, fora das instalações Microsoft; revise os termos e requisitos de privacidade antes de enviar conteúdo sensível.
+
 ## Instalação e execução
 
 No PowerShell, a partir da raiz:

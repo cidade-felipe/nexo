@@ -27,8 +27,10 @@ export default function App() {
       messages={chat.messages}
       isResponding={chat.isResponding}
       isGeneratingImage={chat.isGeneratingImage}
+      isGeneratingVideo={chat.isGeneratingVideo}
       onSend={chat.sendMessage}
       onGenerateImage={chat.generateImage}
+      onGenerateVideo={chat.generateVideo}
       onStopResponse={chat.stopGeneration}
       voiceAvailable={voice.available}
       voiceEnabled={voice.enabled}

@@ -120,3 +120,27 @@ export const imageGenerationCopy: Record<VoiceLanguage, {
 export function getImageCopy(language: VoiceLanguage) {
   return imageGenerationCopy[language];
 }
+
+export const videoGenerationCopy: Record<VoiceLanguage, {
+  createVideo: string;
+  generatingVideo: string;
+  videoCreated: string;
+  videoGenerationFailed: string;
+  videoGenerationInterrupted: string;
+  generatedVideoAlt: string;
+}> = {
+  "pt-BR": { createVideo: "Gerar vídeo com áudio", generatingVideo: "NEXO está gerando seu vídeo com áudio…", videoCreated: "Vídeo criado com áudio.", videoGenerationFailed: "Não foi possível gerar o vídeo agora.", videoGenerationInterrupted: "Geração do vídeo interrompida.", generatedVideoAlt: "Vídeo criado pelo NEXO" },
+  "en-US": { createVideo: "Generate video with audio", generatingVideo: "NEXO is generating your video with audio…", videoCreated: "Video with audio created.", videoGenerationFailed: "Could not generate the video right now.", videoGenerationInterrupted: "Video generation stopped.", generatedVideoAlt: "Video created by NEXO" },
+  "es-ES": { createVideo: "Generar vídeo con audio", generatingVideo: "NEXO está generando tu vídeo con audio…", videoCreated: "Vídeo con audio creado.", videoGenerationFailed: "No se pudo generar el vídeo ahora.", videoGenerationInterrupted: "Generación de vídeo interrumpida.", generatedVideoAlt: "Vídeo creado por NEXO" },
+  "fr-FR": { createVideo: "Générer une vidéo avec audio", generatingVideo: "NEXO génère votre vidéo avec audio…", videoCreated: "Vidéo avec audio créée.", videoGenerationFailed: "Impossible de générer la vidéo pour le moment.", videoGenerationInterrupted: "Génération vidéo interrompue.", generatedVideoAlt: "Vidéo créée par NEXO" },
+  "de-DE": { createVideo: "Video mit Audio erstellen", generatingVideo: "NEXO erstellt dein Video mit Audio…", videoCreated: "Video mit Audio erstellt.", videoGenerationFailed: "Das Video konnte gerade nicht erstellt werden.", videoGenerationInterrupted: "Videogenerierung abgebrochen.", generatedVideoAlt: "Von NEXO erstelltes Video" },
+  "ja-JP": { createVideo: "音声付き動画を作成", generatingVideo: "NEXOが音声付き動画を作成しています…", videoCreated: "音声付き動画を作成しました。", videoGenerationFailed: "現在、動画を作成できません。", videoGenerationInterrupted: "動画の作成を中断しました。", generatedVideoAlt: "NEXOが作成した動画" },
+  "zh-CN": { createVideo: "生成带音频的视频", generatingVideo: "NEXO 正在生成带音频的视频…", videoCreated: "带音频的视频已生成。", videoGenerationFailed: "暂时无法生成视频。", videoGenerationInterrupted: "视频生成已中断。", generatedVideoAlt: "NEXO 生成的视频" },
+  "ko-KR": { createVideo: "오디오가 포함된 동영상 생성", generatingVideo: "NEXO가 오디오가 포함된 동영상을 생성하고 있습니다…", videoCreated: "오디오가 포함된 동영상을 만들었습니다.", videoGenerationFailed: "지금은 동영상을 생성할 수 없습니다.", videoGenerationInterrupted: "동영상 생성을 중단했습니다.", generatedVideoAlt: "NEXO가 만든 동영상" },
+  "tr-TR": { createVideo: "Sesli video oluştur", generatingVideo: "NEXO sesli videonuzu oluşturuyor…", videoCreated: "Sesli video oluşturuldu.", videoGenerationFailed: "Video şu anda oluşturulamadı.", videoGenerationInterrupted: "Video oluşturma durduruldu.", generatedVideoAlt: "NEXO tarafından oluşturulan video" },
+  "ar-EG": { createVideo: "إنشاء فيديو مع صوت", generatingVideo: "يقوم NEXO بإنشاء فيديو مع صوت…", videoCreated: "تم إنشاء الفيديو مع الصوت.", videoGenerationFailed: "تعذر إنشاء الفيديو الآن.", videoGenerationInterrupted: "تم إيقاف إنشاء الفيديو.", generatedVideoAlt: "فيديو أنشأه NEXO" },
+};
+
+export function getVideoCopy(language: VoiceLanguage) {
+  return videoGenerationCopy[language];
+}

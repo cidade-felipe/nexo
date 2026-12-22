@@ -86,6 +86,9 @@ class Settings:
     azure_openai_image_api_key: str = ""
     azure_openai_image_endpoint: str = ""
     azure_openai_image_model: str = "gpt-image-2.6-sunburst"
+    azure_fal_video_api_key: str = ""
+    azure_fal_video_endpoint: str = ""
+    azure_fal_video_model: str = "Fal-LTX-2.5-Pro"
 
     @property
     def ai_configured(self) -> bool:
@@ -113,6 +116,14 @@ class Settings:
             self.azure_openai_image_api_key,
             self.azure_openai_image_endpoint,
             self.azure_openai_image_model,
+        ))
+
+    @property
+    def video_generation_configured(self) -> bool:
+        return all(is_configured_value(value) for value in (
+            self.azure_fal_video_api_key,
+            self.azure_fal_video_endpoint,
+            self.azure_fal_video_model,
         ))
 
 
@@ -149,6 +160,12 @@ def get_settings() -> Settings:
     except ValueError:
         LOGGER.warning("AZURE_OPENAI_IMAGE_ENDPOINT deve ser uma URL HTTPS válida.")
         image_endpoint = ""
+    fal_endpoint_value = os.getenv("AZURE_FAL_VIDEO_ENDPOINT", "").strip().rstrip("/")
+    try:
+        fal_endpoint = _normalize_foundry_resource_endpoint(fal_endpoint_value) if fal_endpoint_value else ""
+    except ValueError:
+        LOGGER.warning("AZURE_FAL_VIDEO_ENDPOINT deve ser uma URL HTTPS válida.")
+        fal_endpoint = ""
     voicelive_model = os.getenv("AZURE_VOICELIVE_MODEL", "").strip()
     if not voicelive_model or voicelive_model == "gpt-realtime":
         voicelive_model = "gpt-live-1.2"
@@ -184,4 +201,14 @@ def get_settings() -> Settings:
         azure_openai_image_api_key=os.getenv("AZURE_OPENAI_IMAGE_API_KEY", "").strip() or os.getenv("AZURE_OPENAI_API_KEY", "").strip(),
         azure_openai_image_endpoint=image_endpoint,
         azure_openai_image_model=os.getenv("AZURE_OPENAI_IMAGE_MODEL", "gpt-image-2.6-sunburst").strip(),
+        azure_fal_video_api_key=os.getenv("AZURE_FAL_VIDEO_API_KEY", "").strip(),
+        azure_fal_video_endpoint=fal_endpoint,
+        azure_fal_video_model=os.getenv("AZURE_FAL_VIDEO_MODEL", "Fal-LTX-2.5-Pro").strip(),
     )
+
+
+def _normalize_foundry_resource_endpoint(value: str) -> str:
+    parsed = urlparse(value)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise ValueError("AZURE_FAL_VIDEO_ENDPOINT deve ser uma URL HTTPS válida.")
+    return urlunparse((parsed.scheme, parsed.netloc, "", "", "", "")).rstrip("/")

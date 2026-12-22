@@ -1,0 +1,116 @@
+"""Geração de vídeo e áudio pelo Fal-LTX-2.5-Pro no Microsoft Foundry."""
+
+from __future__ import annotations
+
+import asyncio
+import re
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx
+
+from app.config.env import Settings, get_settings
+from app.services.ai_client import AIServiceError
+
+MODEL_PATH = "/providers/falai/v1/lightricks/ltx-2.5"
+IMAGE_DATA_URL = re.compile(r"^data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$")
+
+
+class VideoGenerationService:
+    def __init__(self, settings: Settings | None = None, client: Any | None = None) -> None:
+        self.settings = settings or get_settings()
+        self._client = client
+
+    def _get_client(self) -> Any:
+        if not self.settings.video_generation_configured:
+            raise AIServiceError(
+                "video_generation_not_configured",
+                "A geração de vídeo ainda não foi configurada no servidor.",
+            )
+        if self._client is None:
+            self._client = httpx.AsyncClient(
+                timeout=httpx.Timeout(45.0, connect=10.0),
+                follow_redirects=False,
+            )
+        return self._client
+
+    @property
+    def _headers(self) -> dict[str, str]:
+        return {
+            "api-key": self.settings.azure_fal_video_api_key,
+            "Content-Type": "application/json",
+        }
+
+    async def generate(self, prompt: str, image_data: str | None = None) -> bytes:
+        if image_data and not IMAGE_DATA_URL.fullmatch(image_data):
+            raise AIServiceError("video_input_invalid", "A imagem anexada precisa ser PNG, JPEG ou WebP.", 422)
+
+        endpoint = self.settings.azure_fal_video_endpoint + MODEL_PATH
+        mode = "image-to-video" if image_data else "text-to-video"
+        request_url = f"{endpoint}/{mode}/pro"
+        payload: dict[str, object] = {
+            "model": self.settings.azure_fal_video_model,
+            "prompt": prompt,
+            "duration": "6",
+            "resolution": "720p",
+            "aspect_ratio": "auto",
+            "generate_audio": True,
+        }
+        if image_data:
+            # O contrato Fal usa image_url; data URL mantém o anexo local fora
+            # de um serviço público de hospedagem e não o envia ao navegador remoto.
+            payload["image_url"] = image_data
+
+        client = self._get_client()
+        try:
+            response = await client.post(request_url, headers=self._headers, json=payload)
+            response.raise_for_status()
+            submission = response.json()
+            request_id = submission.get("request_id")
+            if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", request_id):
+                raise AIServiceError("video_generation_failed", "O serviço não retornou um identificador de vídeo válido.")
+            video_url = await self._wait_for_video(client, endpoint, request_id)
+            video_response = await client.get(video_url, timeout=120.0, follow_redirects=True)
+            video_response.raise_for_status()
+            if not video_response.content:
+                raise AIServiceError("video_generation_empty", "O serviço retornou um vídeo vazio.")
+            return video_response.content
+        except AIServiceError:
+            raise
+        except httpx.TimeoutException as error:
+            raise AIServiceError("video_generation_timeout", "A geração do vídeo demorou demais para responder.", 504) from error
+        except httpx.HTTPStatusError as error:
+            status = error.response.status_code
+            if status in {401, 403}:
+                raise AIServiceError("video_authentication_failed", "As credenciais do modelo de vídeo foram recusadas.", 502) from error
+            if status == 404:
+                raise AIServiceError("video_model_not_found", "O deployment de vídeo não foi encontrado no endpoint configurado.", 502) from error
+            if status == 429:
+                raise AIServiceError("video_rate_limited", "O serviço de vídeo está temporariamente no limite.", 429) from error
+            raise AIServiceError("video_generation_failed", "Não foi possível gerar o vídeo com o serviço configurado.", 502) from error
+        except (httpx.HTTPError, ValueError, TypeError) as error:
+            raise AIServiceError("video_generation_unavailable", "O serviço de vídeo está temporariamente indisponível.", 502) from error
+
+    async def _wait_for_video(self, client: Any, endpoint: str, request_id: str) -> str:
+        for _ in range(60):
+            await asyncio.sleep(3)
+            response = await client.get(
+                f"{endpoint}/requests/{request_id}/status",
+                headers=self._headers,
+            )
+            response.raise_for_status()
+            state = response.json().get("status")
+            if state == "COMPLETED":
+                result_response = await client.get(
+                    f"{endpoint}/requests/{request_id}",
+                    headers=self._headers,
+                )
+                result_response.raise_for_status()
+                video = result_response.json().get("video")
+                video_url = video.get("url") if isinstance(video, dict) else None
+                if not isinstance(video_url, str) or urlparse(video_url).scheme != "https":
+                    raise AIServiceError("video_result_invalid", "O serviço retornou um endereço de vídeo inválido.")
+                return video_url
+            if state in {"FAILED", "CANCELLED"}:
+                raise AIServiceError("video_generation_failed", "O serviço não conseguiu concluir a geração do vídeo.")
+        raise AIServiceError("video_generation_timeout", "A geração do vídeo excedeu o tempo limite.", 504)

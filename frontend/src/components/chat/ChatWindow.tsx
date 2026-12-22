@@ -11,14 +11,16 @@ import { MarkdownText } from "./MarkdownText";
 import { LanguagePicker } from "../LanguagePicker";
 import type { VoiceLanguage } from "../../hooks/useVoiceLive";
 import type { LiveConversation, LiveImageStatus, LiveTranscriptMessage } from "../../hooks/useVoiceLive";
-import { getCopy, getImageCopy } from "../../i18n";
+import { getCopy, getImageCopy, getVideoCopy } from "../../i18n";
 
 interface ChatWindowProps {
   messages: ChatMessage[];
   isResponding: boolean;
   onSend: (message: string, imageData?: string) => Promise<void>;
-  onGenerateImage: (prompt: string) => Promise<boolean>;
+  onGenerateImage: (prompt: string, imageData?: string) => Promise<boolean>;
+  onGenerateVideo: (prompt: string, imageData?: string) => Promise<boolean>;
   isGeneratingImage: boolean;
+  isGeneratingVideo: boolean;
   onStopResponse: () => void;
   voiceAvailable: boolean;
   voiceEnabled: boolean;
@@ -55,7 +57,7 @@ export function ChatWindow(props: ChatWindowProps) {
     ? "error"
     : props.voiceStatus === "speaking" || props.liveSpeaking
       ? "speaking"
-      : props.isResponding || props.isGeneratingImage || props.voiceStatus === "generating"
+      : props.isResponding || props.isGeneratingImage || props.isGeneratingVideo || props.voiceStatus === "generating"
         ? "thinking"
         : "idle";
   const responseText = latestAssistant?.content
@@ -104,14 +106,15 @@ export function ChatWindow(props: ChatWindowProps) {
           <div className="caption-speaker"><i /> NEXO</div>
           <MarkdownText text={responseText} />
           {latestAssistant?.imageData && <img className="caption-generated-image" src={latestAssistant.imageData} alt={getImageCopy(props.language).generatedImageAlt} />}
+          {latestAssistant?.videoUrl && <video className="caption-generated-video" src={latestAssistant.videoUrl} controls playsInline aria-label={getVideoCopy(props.language).generatedVideoAlt} />}
           {latestAssistant?.status === "streaming" && <span className="stream-cursor" aria-label={copy.responseProgress} />}
         </div>
         <SpeakingIndicator status={props.voiceStatus} error={props.voiceError} onStop={props.onStopVoice} language={props.language} />
       </section>
 
-      {(props.isResponding || props.isGeneratingImage) && (
+      {(props.isResponding || props.isGeneratingImage || props.isGeneratingVideo) && (
         <button type="button" className="stop-response" onClick={props.onStopResponse}>
-          <span aria-hidden="true">■</span> {props.isGeneratingImage ? copy.stop : copy.stopProcessing}
+          <span aria-hidden="true">■</span> {props.isGeneratingImage || props.isGeneratingVideo ? copy.stop : copy.stopProcessing}
         </button>
       )}
 
@@ -132,7 +135,8 @@ export function ChatWindow(props: ChatWindowProps) {
           </div>
         )}
         {props.isGeneratingImage && <div className="image-analysis-progress is-sending" role="status" aria-live="polite" aria-busy="true"><span>{getImageCopy(props.language).generatingImage}</span><span className="image-progress-track" aria-hidden="true"><i /></span></div>}
-        <MessageInput onSend={props.onSend} onGenerateImage={props.onGenerateImage} onImageSelected={props.onImageSelected} language={props.language} isGeneratingImage={props.isGeneratingImage} />
+        {props.isGeneratingVideo && <div className="image-analysis-progress is-sending" role="status" aria-live="polite" aria-busy="true"><span>{getVideoCopy(props.language).generatingVideo}</span><span className="image-progress-track" aria-hidden="true"><i /></span></div>}
+        <MessageInput onSend={props.onSend} onGenerateImage={props.onGenerateImage} onGenerateVideo={props.onGenerateVideo} onImageSelected={props.onImageSelected} language={props.language} isGeneratingImage={props.isGeneratingImage} isGeneratingVideo={props.isGeneratingVideo} />
       </div>
 
       <details className="history-panel">

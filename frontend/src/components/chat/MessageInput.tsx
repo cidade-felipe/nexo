@@ -1,17 +1,21 @@
 import { useState, type FormEvent } from "react";
-import { getCopy, getImageCopy, type VoiceLanguage } from "../../i18n";
+import { getCopy, getImageCopy, getVideoCopy, type VoiceLanguage } from "../../i18n";
 
 interface MessageInputProps {
   onSend: (message: string, imageData?: string) => void | Promise<void>;
   onGenerateImage: (prompt: string, imageData?: string) => Promise<boolean>;
+  onGenerateVideo: (prompt: string, imageData?: string) => Promise<boolean>;
   onImageSelected?: (imageData: string) => void;
   language: VoiceLanguage;
   isGeneratingImage: boolean;
+  isGeneratingVideo: boolean;
 }
 
-export function MessageInput({ onSend, onGenerateImage, onImageSelected, language, isGeneratingImage }: MessageInputProps) {
+export function MessageInput({ onSend, onGenerateImage, onGenerateVideo, onImageSelected, language, isGeneratingImage, isGeneratingVideo }: MessageInputProps) {
   const copy = getCopy(language);
   const imageCopy = getImageCopy(language);
+  const videoCopy = getVideoCopy(language);
+  const isGenerating = isGeneratingImage || isGeneratingVideo;
   const [value, setValue] = useState("");
   const [imageData, setImageData] = useState<string>();
   const submit = (event: FormEvent) => {
@@ -23,8 +27,15 @@ export function MessageInput({ onSend, onGenerateImage, onImageSelected, languag
     setImageData(undefined);
   };
   const createImage = async () => {
-    if (!value.trim() || isGeneratingImage) return;
+    if (!value.trim() || isGenerating) return;
     if (await onGenerateImage(value, imageData)) {
+      setValue("");
+      setImageData(undefined);
+    }
+  };
+  const createVideo = async () => {
+    if (!value.trim() || isGenerating) return;
+    if (await onGenerateVideo(value, imageData)) {
       setValue("");
       setImageData(undefined);
     }
@@ -67,8 +78,9 @@ export function MessageInput({ onSend, onGenerateImage, onImageSelected, languag
           reader.readAsDataURL(file);
         }} />
       </label>
-      <button type="button" className="image-generate-button" title={imageData ? imageCopy.editImage : imageCopy.createImage} aria-label={imageData ? imageCopy.editImage : imageCopy.createImage} disabled={!value.trim() || isGeneratingImage} onClick={() => void createImage()}><span aria-hidden="true">{imageData ? "✎" : "✦"}</span></button>
-      <button type="submit" disabled={!value.trim() || isGeneratingImage}>{copy.send}</button>
+      <button type="button" className="image-generate-button" title={imageData ? imageCopy.editImage : imageCopy.createImage} aria-label={imageData ? imageCopy.editImage : imageCopy.createImage} disabled={!value.trim() || isGenerating} onClick={() => void createImage()}><span aria-hidden="true">{imageData ? "✎" : "✦"}</span></button>
+      <button type="button" className="video-generate-button" title={videoCopy.createVideo} aria-label={videoCopy.createVideo} disabled={!value.trim() || isGenerating} onClick={() => void createVideo()}><span aria-hidden="true">▶</span></button>
+      <button type="submit" disabled={!value.trim() || isGenerating}>{copy.send}</button>
     </form>
     </div>
   );

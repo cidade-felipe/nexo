@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { streamChat } from "../services/chatApi";
 import { generateImage as requestImage } from "../services/imageApi";
+import { generateVideo as requestVideo } from "../services/videoApi";
 import type { ChatMessage, ChatStreamEvent } from "../types/chat";
-import { getCopy, getImageCopy, type VoiceLanguage } from "../i18n";
+import { getCopy, getImageCopy, getVideoCopy, type VoiceLanguage } from "../i18n";
 
 interface UseChatOptions {
   language?: VoiceLanguage;
@@ -15,8 +16,11 @@ export function useChat(options: UseChatOptions = {}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isResponding, setIsResponding] = useState(false);
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [isGeneratingVideo, setIsGeneratingVideo] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
   const imageControllerRef = useRef<AbortController | null>(null);
+  const videoControllerRef = useRef<AbortController | null>(null);
+  const videoUrlsRef = useRef<string[]>([]);
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
@@ -25,17 +29,22 @@ export function useChat(options: UseChatOptions = {}) {
     controllerRef.current = null;
     imageControllerRef.current?.abort();
     imageControllerRef.current = null;
+    videoControllerRef.current?.abort();
+    videoControllerRef.current = null;
     setMessages((current) => current.map((message) => message.status === "streaming"
       ? {
           ...message,
           content: message.kind === "image-generation"
             ? getImageCopy(optionsRef.current.language ?? "pt-BR").imageGenerationInterrupted
+            : message.kind === "video-generation"
+              ? getVideoCopy(optionsRef.current.language ?? "pt-BR").videoGenerationInterrupted
             : message.content || getCopy(optionsRef.current.language ?? "pt-BR").chatInterrupted,
           status: "error",
         }
       : message));
     setIsResponding(false);
     setIsGeneratingImage(false);
+    setIsGeneratingVideo(false);
   }, []);
 
   const sendMessage = useCallback(async (content: string, imageData?: string) => {
@@ -134,10 +143,52 @@ export function useChat(options: UseChatOptions = {}) {
     }
   }, [stopGeneration]);
 
+  const generateVideo = useCallback(async (content: string, imageData?: string): Promise<boolean> => {
+    const prompt = content.trim();
+    if (!prompt) return false;
+    stopGeneration();
+    optionsRef.current.onBeforeSend?.();
+    const language = optionsRef.current.language ?? "pt-BR";
+    const videoCopy = getVideoCopy(language);
+    const userMessage: ChatMessage = { id: crypto.randomUUID(), role: "user", content: prompt, imageData, status: "complete" };
+    const assistantMessage: ChatMessage = {
+      id: crypto.randomUUID(), role: "assistant", content: videoCopy.generatingVideo,
+      kind: "video-generation", status: "streaming",
+    };
+    setMessages((current) => [...current, userMessage, assistantMessage]);
+    setIsGeneratingVideo(true);
+    const controller = new AbortController();
+    videoControllerRef.current = controller;
+    try {
+      const video = await requestVideo(prompt, imageData, controller.signal);
+      if (controller.signal.aborted) return false;
+      const videoUrl = URL.createObjectURL(video);
+      videoUrlsRef.current.push(videoUrl);
+      setMessages((current) => current.map((message) => message.id === assistantMessage.id
+        ? { ...assistantMessage, content: videoCopy.videoCreated, videoUrl, status: "complete" }
+        : message));
+      return true;
+    } catch {
+      if (!controller.signal.aborted) {
+        setMessages((current) => current.map((message) => message.id === assistantMessage.id
+          ? { ...assistantMessage, content: videoCopy.videoGenerationFailed, status: "error" }
+          : message));
+      }
+      return false;
+    } finally {
+      if (videoControllerRef.current === controller) {
+        videoControllerRef.current = null;
+        setIsGeneratingVideo(false);
+      }
+    }
+  }, [stopGeneration]);
+
   useEffect(() => () => {
     controllerRef.current?.abort();
     imageControllerRef.current?.abort();
+    videoControllerRef.current?.abort();
+    videoUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
   }, []);
 
-  return { messages, isResponding, isGeneratingImage, sendMessage, generateImage, stopGeneration };
+  return { messages, isResponding, isGeneratingImage, isGeneratingVideo, sendMessage, generateImage, generateVideo, stopGeneration };
 }
