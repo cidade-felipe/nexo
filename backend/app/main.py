@@ -1,5 +1,7 @@
 """Aplicação FastAPI do NEXO."""
 
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -8,6 +10,8 @@ from app.middleware.error_handler import register_error_handlers
 from app.routes.chat_routes import router as chat_router
 from app.routes.tts_routes import router as tts_router
 from app.routes.voicelive_routes import router as voicelive_router
+from app.services.ai_client import AIClient
+from nexo_freefall.nexo_endpoint import create_freefall_router
 
 
 def create_app() -> FastAPI:
@@ -23,6 +27,9 @@ def create_app() -> FastAPI:
     application.include_router(chat_router)
     application.include_router(tts_router)
     application.include_router(voicelive_router)
+    integration_token = os.getenv("NEXO_API_TOKEN", "").strip()
+    if integration_token:
+        application.include_router(create_freefall_router(lambda: AIClient(), api_token=integration_token))
     register_error_handlers(application)
 
     @application.get("/api/health", tags=["system"])
