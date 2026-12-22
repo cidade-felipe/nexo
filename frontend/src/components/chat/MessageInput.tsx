@@ -8,18 +8,6 @@ interface MessageInputProps {
 export function MessageInput({ onSend, onImageSelected }: MessageInputProps) {
   const [value, setValue] = useState("");
   const [imageData, setImageData] = useState<string>();
-  const captureScreen = async () => {
-    try {
-      const response = await fetch("/api/computer/screenshot");
-      if (!response.ok) return;
-      const payload = (await response.json()) as { dataUrl?: string };
-      if (!payload.dataUrl) return;
-      setImageData(payload.dataUrl);
-      onImageSelected?.(payload.dataUrl);
-    } catch {
-      // A captura é opcional; falhas não interrompem a conversa.
-    }
-  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const text = value.trim();
@@ -52,7 +40,6 @@ export function MessageInput({ onSend, onImageSelected }: MessageInputProps) {
           }
         }}
       />
-      <button type="button" className="screen-capture" title="Capturar tela para o NEXO" aria-label="Capturar tela" onClick={() => void captureScreen()}>▣</button>
       <label className="image-attach" title="Anexar imagem">
         <span aria-hidden="true">▧</span>
         <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
