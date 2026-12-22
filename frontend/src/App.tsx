@@ -34,6 +34,7 @@ export default function App() {
       selectedLiveSessionId={live.selectedSessionId}
       onSelectLiveConversation={(id) => void live.selectConversation(id)}
       onNewLiveConversation={live.newConversation}
+      onImageSelected={(imageData) => { void live.sendImage(imageData); }}
       language={language}
       onLanguageChange={setLanguage}
     />

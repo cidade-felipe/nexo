@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from app.config.env import get_settings
 from app.config.personality import VOICE_LIVE_PROMPT
-from app.services.voice_live_store import create_session, list_messages, list_sessions, save_message, session_context, session_exists
+from app.services.voice_live_store import create_session, list_images, list_messages, list_sessions, save_image, save_message, session_context, session_exists
 
 router = APIRouter(prefix="/api/voicelive", tags=["voicelive"])
 LOGGER = logging.getLogger(__name__)
@@ -38,6 +38,10 @@ class TranscriptRequest(BaseModel):
     content: str = Field(min_length=1, max_length=12_000)
 
 
+class ImageRequest(BaseModel):
+    image_data: str = Field(min_length=32, max_length=8_000_000)
+
+
 @router.post("/sessions", status_code=201)
 async def start_session(payload: SessionRequest) -> dict[str, str]:
     if payload.resume_session_id and session_exists(payload.resume_session_id):
@@ -48,6 +52,23 @@ async def start_session(payload: SessionRequest) -> dict[str, str]:
 @router.post("/sessions/{session_id}/messages", status_code=201)
 async def save_transcript(session_id: UUID, payload: TranscriptRequest) -> dict[str, object]:
     return save_message(session_id, payload.role, payload.source_item_id, payload.content.strip())
+
+
+@router.post("/sessions/{session_id}/images", status_code=201)
+async def save_session_image(session_id: UUID, payload: ImageRequest) -> dict[str, object]:
+    if not session_exists(session_id):
+        raise HTTPException(status_code=404, detail="Conversa ao vivo não encontrada.")
+    try:
+        return save_image(session_id, payload.image_data)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.get("/sessions/{session_id}/images")
+async def session_images(session_id: UUID, limit: int = 10) -> dict[str, list[dict[str, object]]]:
+    if not session_exists(session_id):
+        raise HTTPException(status_code=404, detail="Conversa ao vivo não encontrada.")
+    return {"images": list_images(session_id, max(1, min(limit, 20)))}
 
 
 @router.get("/messages")
