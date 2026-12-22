@@ -1,15 +1,19 @@
+import { getCopy, type VoiceLanguage } from "../../i18n";
+
 interface VoiceToggleProps {
   available: boolean;
   enabled: boolean;
   onToggle: () => void;
+  language: VoiceLanguage;
 }
 
-export function VoiceToggle({ available, enabled, onToggle }: VoiceToggleProps) {
+export function VoiceToggle({ available, enabled, onToggle, language }: VoiceToggleProps) {
+  const copy = getCopy(language);
   const label = !available
-    ? "Voz indisponível"
+    ? copy.voiceUnavailable
     : enabled
-      ? "Desativar leitura em voz alta"
-      : "Ativar leitura em voz alta";
+      ? copy.disableVoice
+      : copy.enableVoice;
   return (
     <button
       type="button"
@@ -20,7 +24,7 @@ export function VoiceToggle({ available, enabled, onToggle }: VoiceToggleProps) 
       onClick={onToggle}
     >
       <span aria-hidden="true">{enabled ? "◉" : "○"}</span>
-      <span className="voice-label">{available ? `Voz ${enabled ? "ativada" : "desativada"}` : "Voz indisponível"}</span>
+      <span className="voice-label">{available ? enabled ? copy.voiceOn : copy.voiceOff : copy.voiceUnavailable}</span>
     </button>
   );
 }

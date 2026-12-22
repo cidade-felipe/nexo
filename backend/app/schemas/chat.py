@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.config.languages import SUPPORTED_LANGUAGES
+
 
 class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -30,6 +32,14 @@ class ChatMessage(BaseModel):
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     messages: list[ChatMessage] = Field(min_length=1, max_length=50)
+    language: str = "pt-BR"
+
+    @field_validator("language")
+    @classmethod
+    def language_must_be_supported(cls, value: str) -> str:
+        if value not in SUPPORTED_LANGUAGES:
+            raise ValueError("O idioma selecionado não é compatível.")
+        return value
 
     @field_validator("messages")
     @classmethod

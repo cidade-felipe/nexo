@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { VoiceLanguage } from "../i18n";
 
-export type VoiceLanguage = "pt-BR" | "en-US" | "es-ES";
+export type { VoiceLanguage } from "../i18n";
 
 export interface LiveTranscriptMessage {
   id: number;

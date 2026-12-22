@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
+from app.config.languages import SUPPORTED_LANGUAGES
 from app.config.personality import SYSTEM_PROMPT
 from app.schemas.chat import ChatMessage
 from app.services.ai_client import AIClient
@@ -13,7 +14,7 @@ MAX_HISTORY_MESSAGES = 20
 MAX_HISTORY_CHARACTERS = 24_000
 
 
-def build_model_history(messages: Sequence[ChatMessage]) -> list[dict[str, Any]]:
+def build_model_history(messages: Sequence[ChatMessage], language: str = "pt-BR") -> list[dict[str, Any]]:
     selected: list[ChatMessage] = []
     total = 0
     for message in reversed(messages[-MAX_HISTORY_MESSAGES:]):
@@ -23,7 +24,9 @@ def build_model_history(messages: Sequence[ChatMessage]) -> list[dict[str, Any]]
         selected.append(ChatMessage(role=message.role, content=message.content[-remaining:], image_data=message.image_data))
         total += min(len(message.content), remaining)
     selected.reverse()
-    history: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+    language_name = SUPPORTED_LANGUAGES.get(language, SUPPORTED_LANGUAGES["pt-BR"])
+    system_prompt = f"{SYSTEM_PROMPT}\nRespond in {language_name} unless the user explicitly asks for another language. Keep the same language throughout the answer."
+    history: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}]
     for item in selected:
         content: Any = item.content
         if item.image_data:
@@ -36,6 +39,6 @@ class AssistantService:
     def __init__(self, ai_client: AIClient | None = None) -> None:
         self.ai_client = ai_client or AIClient()
 
-    async def stream_reply(self, messages: Sequence[ChatMessage]) -> AsyncIterator[str]:
-        async for delta in self.ai_client.stream(build_model_history(messages)):
+    async def stream_reply(self, messages: Sequence[ChatMessage], language: str = "pt-BR") -> AsyncIterator[str]:
+        async for delta in self.ai_client.stream(build_model_history(messages, language)):
             yield delta

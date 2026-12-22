@@ -1,9 +1,11 @@
 import type { ChatMessage, ChatStreamEvent } from "../types/chat";
+import type { VoiceLanguage } from "../i18n";
 
 export class ChatApiError extends Error {}
 
 export async function streamChat(
   messages: ChatMessage[],
+  language: VoiceLanguage,
   onEvent: (event: ChatStreamEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -11,12 +13,13 @@ export async function streamChat(
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
     body: JSON.stringify({
+      language,
       messages: messages.map(({ role, content, imageData }) => ({ role, content, ...(imageData ? { image_data: imageData } : {}) })),
     }),
     signal,
   });
   if (!response.ok || !response.body) {
-    throw new ChatApiError("Não foi possível iniciar a resposta do assistente.");
+    throw new ChatApiError("chat_unavailable");
   }
 
   const reader = response.body.getReader();

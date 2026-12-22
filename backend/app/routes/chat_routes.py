@@ -31,7 +31,12 @@ async def chat(
     async def event_stream():
         full_text = ""
         try:
-            async for delta in service.stream_reply(payload.messages):
+            reply = (
+                service.stream_reply(payload.messages)
+                if payload.language == "pt-BR"
+                else service.stream_reply(payload.messages, payload.language)
+            )
+            async for delta in reply:
                 if await request.is_disconnected():
                     return
                 full_text += delta

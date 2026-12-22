@@ -1,4 +1,5 @@
 import type { TTSResponse } from "../types/tts";
+import type { VoiceLanguage } from "../i18n";
 
 export class TTSApiError extends Error {
   constructor(message: string, public readonly code = "tts_error") {
@@ -13,11 +14,11 @@ export async function getTTSAvailability(signal?: AbortSignal): Promise<boolean>
   return payload.ttsConfigured === true;
 }
 
-export async function requestSpeech(text: string, signal?: AbortSignal): Promise<Blob[]> {
+export async function requestSpeech(text: string, language: VoiceLanguage, signal?: AbortSignal): Promise<Blob[]> {
   const response = await fetch("/api/tts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, language }),
     signal,
   });
   if (!response.ok) {

@@ -10,6 +10,7 @@ from typing import Any
 
 import azure.cognitiveservices.speech as speechsdk
 
+from app.config.languages import AZURE_SPEECH_VOICES
 from app.config.env import PROSODY_PATTERN, Settings, get_settings
 
 VOICE_PATTERN = re.compile(r"^[A-Za-z]{2,3}-[A-Za-z]{2,4}-[A-Za-z0-9:]+$")
@@ -28,10 +29,12 @@ class AudioChunk:
     content_type: str = "audio/mpeg"
 
 
-def build_ssml(text: str, settings: Settings) -> str:
-    if not VOICE_PATTERN.fullmatch(settings.azure_speech_voice):
+def build_ssml(text: str, settings: Settings, language: str | None = None) -> str:
+    selected_language = language or settings.azure_speech_language
+    selected_voice = settings.azure_speech_voice if selected_language == "pt-BR" else AZURE_SPEECH_VOICES.get(selected_language, settings.azure_speech_voice)
+    if not VOICE_PATTERN.fullmatch(selected_voice):
         raise SpeechServiceError("tts_invalid_voice", "A voz configurada não é válida.", 500)
-    if not LANGUAGE_PATTERN.fullmatch(settings.azure_speech_language):
+    if not LANGUAGE_PATTERN.fullmatch(selected_language):
         raise SpeechServiceError("tts_invalid_language", "O idioma configurado não é válido.", 500)
     values = (settings.azure_speech_pitch, settings.azure_speech_range, settings.azure_speech_rate)
     if not all(PROSODY_PATTERN.fullmatch(value) for value in values):
@@ -39,8 +42,8 @@ def build_ssml(text: str, settings: Settings) -> str:
     escaped = html.escape(text, quote=True)
     return (
         f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
-        f'xml:lang="{settings.azure_speech_language}">'
-        f'<voice name="{settings.azure_speech_voice}">'
+        f'xml:lang="{selected_language}">'
+        f'<voice name="{selected_voice}">'
         f'<prosody pitch="{settings.azure_speech_pitch}" range="{settings.azure_speech_range}" '
         f'rate="{settings.azure_speech_rate}">{escaped}</prosody></voice></speak>'
     )
@@ -51,12 +54,12 @@ class AzureSpeechService:
         self.settings = settings or get_settings()
         self.sdk = sdk
 
-    async def synthesize(self, text: str) -> AudioChunk:
+    async def synthesize(self, text: str, language: str = "pt-BR") -> AudioChunk:
         if not self.settings.tts_configured:
             raise SpeechServiceError("tts_not_configured", "A leitura em voz alta não está configurada.")
         try:
             return await asyncio.wait_for(
-                asyncio.to_thread(self._synthesize_sync, text),
+                asyncio.to_thread(self._synthesize_sync, text, language) if language != "pt-BR" else asyncio.to_thread(self._synthesize_sync, text),
                 timeout=self.settings.speech_timeout_seconds,
             )
         except TimeoutError as error:
@@ -66,7 +69,7 @@ class AzureSpeechService:
         except Exception as error:
             raise SpeechServiceError("tts_unavailable", "Não foi possível gerar o áudio agora.") from error
 
-    def _synthesize_sync(self, text: str) -> AudioChunk:
+    def _synthesize_sync(self, text: str, language: str | None = None) -> AudioChunk:
         config = self.sdk.SpeechConfig(
             subscription=self.settings.azure_speech_key,
             region=self.settings.azure_speech_region,
@@ -75,7 +78,7 @@ class AzureSpeechService:
             self.sdk.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3
         )
         synthesizer = self.sdk.SpeechSynthesizer(speech_config=config, audio_config=None)
-        result = synthesizer.speak_ssml_async(build_ssml(text, self.settings)).get()
+        result = synthesizer.speak_ssml_async(build_ssml(text, self.settings, language)).get()
         if result.reason == self.sdk.ResultReason.SynthesizingAudioCompleted and result.audio_data:
             return AudioChunk(bytes(result.audio_data))
         if result.reason == self.sdk.ResultReason.Canceled:

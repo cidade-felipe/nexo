@@ -1,16 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChatWindow } from "./components/chat/ChatWindow";
 import { useChat } from "./hooks/useChat";
 import { useTextToSpeech } from "./hooks/useTextToSpeech";
 import { useVoiceLive, type VoiceLanguage } from "./hooks/useVoiceLive";
+import { isRightToLeft, languageOptions } from "./i18n";
 
 export default function App() {
   const voice = useTextToSpeech();
-  const [language, setLanguage] = useState<VoiceLanguage>("pt-BR");
+  const [language, setLanguage] = useState<VoiceLanguage>(() => {
+    const saved = localStorage.getItem("nexo:language");
+    return languageOptions.some(([code]) => code === saved) ? saved as VoiceLanguage : "pt-BR";
+  });
+  useEffect(() => {
+    localStorage.setItem("nexo:language", language);
+    document.documentElement.lang = language;
+    document.documentElement.dir = isRightToLeft(language) ? "rtl" : "ltr";
+  }, [language]);
   const live = useVoiceLive(language);
   const chat = useChat({
+    language,
     onBeforeSend: voice.stop,
-    onAssistantComplete: (message) => void voice.speak(message.id, message.content),
+    onAssistantComplete: (message) => void voice.speak(message.id, message.content, language),
   });
   return (
     <ChatWindow

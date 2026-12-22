@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getTTSAvailability, requestSpeech, TTSApiError } from "../services/ttsApi";
 import type { TTSStatus } from "../types/tts";
+import type { VoiceLanguage } from "../i18n";
 
 const STORAGE_KEY = "nexo:read-aloud";
 
@@ -48,7 +49,7 @@ export function useTextToSpeech() {
     });
   }, []);
 
-  const speak = useCallback(async (messageId: string, text: string) => {
+  const speak = useCallback(async (messageId: string, text: string, language: VoiceLanguage) => {
     if (!available || !enabled || spokenIdsRef.current.has(messageId)) return;
     spokenIdsRef.current.add(messageId);
     stop();
@@ -58,7 +59,7 @@ export function useTextToSpeech() {
     setError(null);
     setStatus("generating");
     try {
-      const chunks = await requestSpeech(text, controller.signal);
+      const chunks = await requestSpeech(text, language, controller.signal);
       if (generation !== generationRef.current) return;
       for (const chunk of chunks) {
         setStatus("speaking");

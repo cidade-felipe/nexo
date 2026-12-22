@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { streamChat } from "../services/chatApi";
-import type { ChatMessage } from "../types/chat";
+import type { ChatMessage, ChatStreamEvent } from "../types/chat";
+import { getCopy, type VoiceLanguage } from "../i18n";
 
 interface UseChatOptions {
+  language?: VoiceLanguage;
   onBeforeSend?: () => void;
   onAssistantComplete?: (message: ChatMessage) => void;
 }
@@ -19,7 +21,7 @@ export function useChat(options: UseChatOptions = {}) {
     controllerRef.current?.abort();
     controllerRef.current = null;
     setMessages((current) => current.map((message) => message.status === "streaming"
-      ? { ...message, content: message.content || "Resposta interrompida.", status: "error" }
+      ? { ...message, content: message.content || getCopy(optionsRef.current.language ?? "pt-BR").chatInterrupted, status: "error" }
       : message));
     setIsResponding(false);
   }, []);
@@ -37,10 +39,12 @@ export function useChat(options: UseChatOptions = {}) {
     setIsResponding(true);
     const controller = new AbortController();
     controllerRef.current = controller;
+    const language = optionsRef.current.language ?? "pt-BR";
+    const copy = getCopy(language);
     let finalText = "";
     let receivedTerminalEvent = false;
     try {
-      await streamChat(history, (event) => {
+      const onEvent = (event: ChatStreamEvent) => {
         if (controller.signal.aborted) return;
         if (event.type === "delta") {
           finalText += event.text;
@@ -56,19 +60,20 @@ export function useChat(options: UseChatOptions = {}) {
         } else {
           receivedTerminalEvent = true;
           setMessages((current) => current.map((message) => message.id === assistantId
-            ? { ...message, content: event.message, status: "error" }
+            ? { ...message, content: copy.chatUnavailable, status: "error" }
             : message));
         }
-      }, controller.signal);
+      };
+      await streamChat(history, language, onEvent, controller.signal);
       if (!receivedTerminalEvent && !controller.signal.aborted) {
         setMessages((current) => current.map((message) => message.id === assistantId
-          ? { ...message, content: "A conexão terminou antes da resposta ser concluída.", status: "error" }
+          ? { ...message, content: copy.chatConnectionEnded, status: "error" }
           : message));
       }
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) {
         setMessages((current) => current.map((message) => message.id === assistantId
-          ? { ...message, content: "Não foi possível conectar ao NEXO.", status: "error" }
+          ? { ...message, content: copy.chatUnavailable, status: "error" }
           : message));
       }
     } finally {

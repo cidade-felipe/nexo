@@ -8,8 +8,10 @@ import { VoiceToggle } from "../voice/VoiceToggle";
 import { MessageBubble } from "./MessageBubble";
 import { MessageInput } from "./MessageInput";
 import { MarkdownText } from "./MarkdownText";
+import { LanguagePicker } from "../LanguagePicker";
 import type { VoiceLanguage } from "../../hooks/useVoiceLive";
 import type { LiveConversation, LiveImageStatus, LiveTranscriptMessage } from "../../hooks/useVoiceLive";
+import { getCopy } from "../../i18n";
 
 interface ChatWindowProps {
   messages: ChatMessage[];
@@ -39,6 +41,7 @@ interface ChatWindowProps {
 }
 
 export function ChatWindow(props: ChatWindowProps) {
+  const copy = getCopy(props.language);
   const historyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (historyRef.current) historyRef.current.scrollTop = historyRef.current.scrollHeight;
@@ -54,14 +57,14 @@ export function ChatWindow(props: ChatWindowProps) {
         ? "thinking"
         : "idle";
   const responseText = latestAssistant?.content
-    || (props.isResponding ? "Analisando sua solicitação…" : "Sistemas online. Como posso ajudar?");
+    || (props.isResponding ? copy.requestProcessing : copy.welcome);
   const statusLabel = mode === "speaking"
-    ? "TRANSMITINDO"
+    ? copy.transmitting
     : mode === "thinking"
-      ? "PROCESSANDO"
+      ? copy.processing
       : mode === "error"
-        ? "ATENÇÃO NECESSÁRIA"
-        : "SISTEMAS ONLINE";
+        ? copy.attention
+        : copy.online;
 
   return (
     <main className={`nexo-shell nexo-mode-${mode}`}>
@@ -70,91 +73,84 @@ export function ChatWindow(props: ChatWindowProps) {
         <div className="brand-lockup">
           <span className="brand-mark" aria-hidden="true">N</span>
           <div>
-            <span className="eyebrow">ASSISTENTE COGNITIVO</span>
+            <span className="eyebrow">{copy.eyebrow}</span>
             <h1>NEXO <small>OS 01</small></h1>
           </div>
         </div>
         <div className="header-controls">
           <span className="system-status"><i />{statusLabel}</span>
-          <VoiceToggle available={props.voiceAvailable} enabled={props.voiceEnabled} onToggle={props.onVoiceToggle} />
+          <VoiceToggle available={props.voiceAvailable} enabled={props.voiceEnabled} onToggle={props.onVoiceToggle} language={props.language} />
           <button type="button" className={`voice-toggle ${props.liveActive ? "is-active" : ""}`} disabled={!props.liveAvailable || props.liveConnecting} onClick={props.onLiveToggle} aria-pressed={props.liveActive}>
-            <span aria-hidden="true">{props.liveConnecting ? "⋯" : props.liveActive ? "◉" : "◌"}</span><span className="voice-label">{props.liveConnecting ? "Conectando…" : props.liveActive ? "Ao vivo" : "Conversa ao vivo"}</span>
+            <span aria-hidden="true">{props.liveConnecting ? "⋯" : props.liveActive ? "◉" : "◌"}</span><span className="voice-label">{props.liveConnecting ? copy.liveConnecting : props.liveActive ? copy.liveOn : copy.liveOff}</span>
           </button>
-          <label className="language-picker">
-            <span className="sr-only">Idioma da conversa ao vivo</span>
-            <select value={props.language} disabled={props.liveActive || props.liveConnecting} onChange={(event) => props.onLanguageChange(event.target.value as VoiceLanguage)}>
-              <option value="pt-BR">PT-BR</option>
-              <option value="en-US">EN-US</option>
-              <option value="es-ES">ES-ES</option>
-            </select>
-          </label>
+          <LanguagePicker value={props.language} disabled={props.liveActive || props.liveConnecting} label={copy.language} onChange={props.onLanguageChange} />
         </div>
       </header>
 
       <section className="robot-stage" aria-live="polite" aria-busy={props.isResponding}>
         <div className="stage-data stage-data-left" aria-hidden="true">
-          <span>NÚCLEO</span><strong>NEXO</strong><i />
-          <span>SESSÃO</span><strong>LOCAL</strong><i />
+          <span>{copy.core}</span><strong>NEXO</strong><i />
+          <span>{copy.session}</span><strong>{copy.local}</strong><i />
         </div>
         <RobotAvatar mode={mode} />
         <div className="stage-data stage-data-right" aria-hidden="true">
-          <span>VOZ</span><strong>{!props.voiceAvailable ? "INDISP." : props.voiceEnabled ? "ATIVA" : "STANDBY"}</strong><i />
-          <span>RESPOSTA</span><strong>{props.isResponding ? "ATIVA" : "PRONTA"}</strong><i />
+          <span>{copy.voice}</span><strong>{!props.voiceAvailable ? copy.voiceUnavailable : props.voiceEnabled ? copy.active : copy.standby}</strong><i />
+          <span>{copy.response}</span><strong>{props.isResponding ? copy.active : copy.ready}</strong><i />
         </div>
         <div className={`nexo-caption ${latestAssistant?.status === "error" ? "caption-error" : ""}`}>
-          {latestUser && <span className="last-command">VOCÊ &nbsp;·&nbsp; {latestUser.content}</span>}
+          {latestUser && <span className="last-command">{copy.you} &nbsp;·&nbsp; {latestUser.content}</span>}
           <div className="caption-speaker"><i /> NEXO</div>
           <MarkdownText text={responseText} />
-          {latestAssistant?.status === "streaming" && <span className="stream-cursor" aria-label="Resposta em andamento" />}
+          {latestAssistant?.status === "streaming" && <span className="stream-cursor" aria-label={copy.responseProgress} />}
         </div>
-        <SpeakingIndicator status={props.voiceStatus} error={props.voiceError} onStop={props.onStopVoice} />
+        <SpeakingIndicator status={props.voiceStatus} error={props.voiceError} onStop={props.onStopVoice} language={props.language} />
       </section>
 
       {props.isResponding && (
         <button type="button" className="stop-response" onClick={props.onStopResponse}>
-          <span aria-hidden="true">■</span> Interromper processamento
+          <span aria-hidden="true">■</span> {copy.stopProcessing}
         </button>
       )}
 
       <div className="interaction-dock">
         {props.messages.length === 0 && (
-          <div className="suggestion-row" aria-label="Sugestões de conversa">
-            <button type="button" onClick={() => void props.onSend("Organize as prioridades do meu dia.")}>Organizar meu dia</button>
-            <button type="button" onClick={() => void props.onSend("Explique um assunto complexo de forma simples.")}>Explicar um tema</button>
-            <button type="button" onClick={() => void props.onSend("Ajude-me a tomar uma decisão.")}>Analisar uma decisão</button>
+          <div className="suggestion-row" aria-label={copy.suggestions}>
+            <button type="button" onClick={() => void props.onSend(copy.organizeDay)}>{copy.organizeDay}</button>
+            <button type="button" onClick={() => void props.onSend(copy.explainTopic)}>{copy.explainTopic}</button>
+            <button type="button" onClick={() => void props.onSend(copy.analyzeDecision)}>{copy.analyzeDecision}</button>
           </div>
         )}
         {props.liveImageStatus !== "idle" && (
-          <div className={`image-analysis-progress is-${props.liveImageStatus}`} role={props.liveImageStatus === "sending" ? "progressbar" : "status"} aria-label={props.liveImageStatus === "queued" ? "Imagem aguardando conversa ao vivo" : props.liveImageStatus === "sending" ? "Enviando imagem ao NEXO" : "Imagem enviada para a conversa ao vivo"} aria-busy={props.liveImageStatus === "sending"}>
+          <div className={`image-analysis-progress is-${props.liveImageStatus}`} role={props.liveImageStatus === "sending" ? "progressbar" : "status"} aria-label={props.liveImageStatus === "queued" ? copy.imageQueued : props.liveImageStatus === "sending" ? copy.imageSending : copy.imageReady} aria-busy={props.liveImageStatus === "sending"}>
             <span className="image-progress-label">
-              {props.liveImageStatus === "queued" ? "Imagem aguardando conexão ao vivo" : props.liveImageStatus === "sending" ? "Enviando imagem para o NEXO…" : "Imagem enviada. Pergunte sobre ela na conversa ao vivo."}
+              {props.liveImageStatus === "queued" ? copy.imageQueued : props.liveImageStatus === "sending" ? copy.imageSending : copy.imageReady}
             </span>
             {props.liveImageStatus === "sending" && <span className="image-progress-track" aria-hidden="true"><i /></span>}
           </div>
         )}
-        <MessageInput onSend={props.onSend} onImageSelected={props.onImageSelected} />
+        <MessageInput onSend={props.onSend} onImageSelected={props.onImageSelected} language={props.language} />
       </div>
 
       <details className="history-panel">
         <summary>
-          <span>Conversas e memória</span>
+          <span>{copy.history}</span>
           <b>{props.messages.length + props.liveMessages.length}</b>
         </summary>
         <div className="live-history-controls">
-          <button type="button" onClick={props.onNewLiveConversation}>Nova conversa ao vivo</button>
+          <button type="button" onClick={props.onNewLiveConversation}>{copy.newLive}</button>
           {props.liveSessions.length > 0 && (
-            <select aria-label="Abrir conversa ao vivo salva" disabled={props.liveActive || props.liveConnecting} value={props.selectedLiveSessionId ?? ""} onChange={(event) => props.onSelectLiveConversation(event.target.value)}>
-              <option value="" disabled>Conversas ao vivo salvas</option>
-              {props.liveSessions.map((session) => <option key={session.id} value={session.id}>{session.title} · {new Date(session.started_at).toLocaleString()}</option>)}
+            <select aria-label={copy.savedLive} disabled={props.liveActive || props.liveConnecting} value={props.selectedLiveSessionId ?? ""} onChange={(event) => props.onSelectLiveConversation(event.target.value)}>
+              <option value="" disabled>{copy.savedLive}</option>
+              {props.liveSessions.map((session) => <option key={session.id} value={session.id}>{session.title === "Conversa ao vivo" ? copy.newLive : session.title} · {new Date(session.started_at).toLocaleString(props.language)}</option>)}
             </select>
           )}
         </div>
         <div className="history-list" ref={historyRef}>
           {props.messages.length === 0 && props.liveMessages.length === 0
-            ? <p className="history-empty">Nenhuma interação registrada.</p>
+            ? <p className="history-empty">{copy.noInteractions}</p>
             : <>
-                {props.messages.map((message) => <MessageBubble key={message.id} message={message} />)}
-                {props.liveMessages.map((message) => <MessageBubble key={`live-${message.id}`} message={{ id: `live-${message.id}`, role: message.role, content: message.content, status: "complete" }} />)}
+                {props.messages.map((message) => <MessageBubble key={message.id} message={message} language={props.language} />)}
+                {props.liveMessages.map((message) => <MessageBubble key={`live-${message.id}`} message={{ id: `live-${message.id}`, role: message.role, content: message.content, status: "complete" }} language={props.language} />)}
               </>}
         </div>
       </details>

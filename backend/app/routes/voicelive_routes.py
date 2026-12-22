@@ -13,14 +13,16 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.config.env import get_settings
+from app.config.languages import LIVE_VOICES, SUPPORTED_LANGUAGES
 from app.config.personality import VOICE_LIVE_PROMPT
 from app.services.voice_live_store import create_session, list_images, list_messages, list_sessions, save_image, save_message, session_context, session_exists
 
 router = APIRouter(prefix="/api/voicelive", tags=["voicelive"])
 LOGGER = logging.getLogger(__name__)
 TLS_CONTEXT = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
 class SessionRequest(BaseModel):
-    language: Literal["pt-BR", "en-US", "es-ES"] = "pt-BR"
+    language: Literal["pt-BR", "en-US", "es-ES", "fr-FR", "de-DE", "ja-JP", "zh-CN", "ko-KR", "tr-TR", "ar-EG"] = "pt-BR"
     resume_session_id: UUID | None = None
 
 
@@ -84,6 +86,8 @@ async def create_offer(request: Request) -> Response:
     if not offer.strip() or len(offer) > 200_000 or not offer.lstrip().startswith("v=0") or "m=audio" not in offer:
         raise HTTPException(status_code=422, detail="Oferta WebRTC inválida.")
     language = request.headers.get("x-nexo-language", "pt-BR")
+    if language not in SUPPORTED_LANGUAGES:
+        language = "pt-BR"
     context_session = request.headers.get("x-nexo-context-session", "").strip()
     endpoint = urlparse(settings.azure_voicelive_endpoint)
     if endpoint.scheme != "https" or not endpoint.hostname:
@@ -107,7 +111,8 @@ async def create_offer(request: Request) -> Response:
     url = f"{endpoint.scheme}://{openai_host}/openai/v1/live/sessions"
     try:
         async with httpx.AsyncClient(timeout=30, verify=TLS_CONTEXT) as client:
-            instructions = f"{VOICE_LIVE_PROMPT}\nIdioma obrigatório desta sessão: {language}. Use uma única voz e não alterne idiomas durante a resposta."
+            language_name = SUPPORTED_LANGUAGES[language]
+            instructions = f"{VOICE_LIVE_PROMPT}\nRequired language for this session: {language_name}. Use one voice and do not switch languages during a response."
             if context_session:
                 try:
                     context = session_context(UUID(context_session))
@@ -122,7 +127,7 @@ async def create_offer(request: Request) -> Response:
                     "session": {
                         "model": settings.azure_voicelive_model,
                         "instructions": instructions,
-                        "audio": {"output": {"voice": settings.azure_voicelive_voice}},
+                        "audio": {"output": {"voice": LIVE_VOICES.get(language, settings.azure_voicelive_voice)}},
                         "delegation": {"type": "client"},
                     },
                     "transport": {"type": "webrtc", "sdp": offer},
