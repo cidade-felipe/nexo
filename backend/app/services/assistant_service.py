@@ -23,13 +23,10 @@ def build_model_history(messages: Sequence[ChatMessage]) -> list[dict[str, Any]]
         selected.append(ChatMessage(role=message.role, content=message.content[-remaining:], image_data=message.image_data))
         total += min(len(message.content), remaining)
     selected.reverse()
-    # Imagens são contexto pontual: só a mensagem atual pode anexar uma imagem.
-    # Assim, perguntas posteriores não reutilizam capturas de testes anteriores.
-    current_message_index = len(selected) - 1
     history: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
-    for index, item in enumerate(selected):
+    for item in selected:
         content: Any = item.content
-        if item.image_data and index == current_message_index:
+        if item.image_data:
             content = [{"type": "input_text", "text": item.content}, {"type": "input_image", "image_url": item.image_data}]
         history.append({"role": item.role, "content": content})
     return history

@@ -83,14 +83,9 @@ class Settings:
     azure_voicelive_model: str = "gpt-realtime"
     azure_voicelive_api_version: str = "2026-07-15"
     azure_voicelive_voice: str = "pt-BR-AntonioNeural"
-    nvidia_api_key: str = ""
-    nvidia_api_base_url: str = "https://integrate.api.nvidia.com/v1"
-    nvidia_model: str = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
 
     @property
     def ai_configured(self) -> bool:
-        if self.ai_provider == "nvidia_nim":
-            return is_configured_value(self.nvidia_api_key)
         return all(
             is_configured_value(value)
             for value in (self.ai_model, self.azure_openai_api_key, self.azure_openai_endpoint)
@@ -159,7 +154,4 @@ def get_settings() -> Settings:
         azure_voicelive_model=os.getenv("AZURE_VOICELIVE_MODEL", "gpt-realtime").strip(),
         azure_voicelive_api_version=os.getenv("AZURE_VOICELIVE_API_VERSION", "2026-07-15").strip(),
         azure_voicelive_voice=os.getenv("AZURE_VOICELIVE_VOICE", "pt-BR-AntonioNeural").strip(),
-        nvidia_api_key=os.getenv("NVIDIA_API_KEY", "").strip(),
-        nvidia_api_base_url=os.getenv("NVIDIA_API_BASE_URL", "https://integrate.api.nvidia.com/v1").strip().rstrip("/"),
-        nvidia_model=os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning").strip(),
     )

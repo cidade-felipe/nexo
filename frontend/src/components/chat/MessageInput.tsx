@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 interface MessageInputProps {
   onSend: (message: string, imageData?: string) => void | Promise<void>;
@@ -8,7 +8,6 @@ interface MessageInputProps {
 export function MessageInput({ onSend, onImageSelected }: MessageInputProps) {
   const [value, setValue] = useState("");
   const [imageData, setImageData] = useState<string>();
-  const [screenLive, setScreenLive] = useState(false);
   const captureScreen = async () => {
     try {
       const response = await fetch("/api/computer/screenshot");
@@ -21,11 +20,6 @@ export function MessageInput({ onSend, onImageSelected }: MessageInputProps) {
       // A captura é opcional; falhas não interrompem a conversa.
     }
   };
-  useEffect(() => {
-    if (!screenLive) return;
-    const timer = window.setInterval(() => void captureScreen(), 1000);
-    return () => window.clearInterval(timer);
-  }, [screenLive]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const text = value.trim();
@@ -58,7 +52,7 @@ export function MessageInput({ onSend, onImageSelected }: MessageInputProps) {
           }
         }}
       />
-      <button type="button" className="screen-capture" title={screenLive ? "Parar atualização da tela" : "Acompanhar tela em tempo real"} aria-label={screenLive ? "Parar atualização da tela" : "Acompanhar tela em tempo real"} onClick={() => { setScreenLive((current) => !current); void captureScreen(); }}>{screenLive ? "◉" : "▣"}</button>
+      <button type="button" className="screen-capture" title="Capturar tela para o NEXO" aria-label="Capturar tela" onClick={() => void captureScreen()}>▣</button>
       <label className="image-attach" title="Anexar imagem">
         <span aria-hidden="true">▧</span>
         <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
