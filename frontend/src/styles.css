@@ -330,10 +330,15 @@ button { cursor: pointer; }
 .message-input textarea { flex: 1; min-height: 105px; max-height: 180px; resize: vertical; padding: 10px 0; color: #e7fbff; border: 0; outline: 0; background: transparent; }
 .message-input textarea::placeholder { color: #4c6b74; }
 .message-input button { padding: 8px 20px; color: #031015; font-weight: 800; border: 0; border-radius: 5px; background: var(--accent); box-shadow: 0 0 22px rgba(var(--accent-rgb), .16); text-transform: uppercase; font-size: .7rem; letter-spacing: .08em; }
-.message-input .image-generate-button { align-self: center; width: 34px; height: 34px; padding: 0; color: var(--accent); border: 1px solid rgba(var(--accent-rgb), .28); background: rgba(var(--accent-rgb), .08); font-size: 1.05rem; }
-.message-input .image-generate-button:hover:not(:disabled) { color: #031015; background: var(--accent); }
+.message-input .image-attach,
+.message-input .image-generate-button,
+.message-input > button[type="submit"] { box-sizing: border-box; flex: 0 0 48px; width: 48px; height: 48px; align-self: center; padding: 0; border-radius: 5px; }
+.message-input .image-attach { display: grid; place-items: center; color: var(--accent); border: 1px solid rgba(var(--accent-rgb), .28); background: rgba(var(--accent-rgb), .08); font-size: 1.05rem; }
+.message-input .image-generate-button { color: var(--accent); border: 1px solid rgba(var(--accent-rgb), .28); background: rgba(var(--accent-rgb), .08); font-size: 1.05rem; }
+.message-input > button[type="submit"] { font-size: .56rem; letter-spacing: .035em; line-height: 1.1; }
+.message-input .image-attach:hover, .message-input .image-generate-button:hover:not(:disabled) { color: #031015; background: var(--accent); }
 .message-input button:disabled { cursor: default; opacity: .28; }
-.image-attach { display: grid; place-items: center; width: 32px; color: var(--accent); cursor: pointer; }
+.image-attach { cursor: pointer; }
 .image-attach input { display: none; }
 .stop-response { position: fixed; z-index: 20; left: 50%; bottom: 102px; transform: translateX(-50%); padding: 7px 12px; color: #a9cad1; border: 1px solid #385966; border-radius: 4px; background: #08171d; font-size: .68rem; }
 
@@ -412,7 +417,7 @@ button { cursor: pointer; }
   .suggestion-row { overflow-x: auto; justify-content: flex-start; padding-bottom: 2px; }
   .suggestion-row button { flex: 0 0 auto; }
   .message-input { padding-left: 12px; }
-  .message-input button { padding: 8px 13px; }
+  .message-input > button[type="submit"] { padding: 0; }
   .history-panel { top: 70px; right: 12px; }
   .history-panel:not([open]) summary span { display: none; }
 }
