@@ -80,8 +80,8 @@ class Settings:
     speech_timeout_seconds: float = 30.0
     azure_voicelive_endpoint: str = ""
     azure_voicelive_api_key: str = ""
-    azure_voicelive_model: str = "gpt-realtime"
-    azure_voicelive_api_version: str = "2026-07-15"
+    azure_voicelive_model: str = "gpt-live-1.2"
+    azure_voicelive_api_version: str = "v1"
     azure_voicelive_voice: str = "pt-BR-AntonioNeural"
 
     @property
@@ -132,6 +132,11 @@ def get_settings() -> Settings:
     except ValueError as error:
         LOGGER.warning("%s", error)
         endpoint = ""
+    voicelive_model = os.getenv("AZURE_VOICELIVE_MODEL", "").strip()
+    if not voicelive_model or voicelive_model == "gpt-realtime":
+        voicelive_model = "gpt-live-1.2"
+    voicelive_key = os.getenv("AZURE_VOICELIVE_API_KEY", "").strip()
+    voicelive_endpoint = os.getenv("AZURE_VOICELIVE_ENDPOINT", "").strip().rstrip("/")
     return Settings(
         ai_provider=os.getenv("AI_PROVIDER", "azure_openai").strip().lower(),
         ai_model=os.getenv("AI_MODEL", "").strip(),
@@ -149,9 +154,11 @@ def get_settings() -> Settings:
         port=_positive_int("PORT", 3000),
         frontend_url=os.getenv("FRONTEND_URL", "http://localhost:5173").strip(),
         azure_speech_enabled=_boolean("AZURE_SPEECH_ENABLED"),
-        azure_voicelive_endpoint=os.getenv("AZURE_VOICELIVE_ENDPOINT", "").strip().rstrip("/"),
-        azure_voicelive_api_key=os.getenv("AZURE_VOICELIVE_API_KEY", "").strip(),
-        azure_voicelive_model=os.getenv("AZURE_VOICELIVE_MODEL", "gpt-realtime").strip(),
-        azure_voicelive_api_version=os.getenv("AZURE_VOICELIVE_API_VERSION", "2026-07-15").strip(),
+        # As credenciais da conversa ao vivo são independentes das credenciais
+        # de chat, mesmo quando ambos os serviços usam um endpoint OpenAI.
+        azure_voicelive_endpoint=voicelive_endpoint,
+        azure_voicelive_api_key=voicelive_key,
+        azure_voicelive_model=voicelive_model,
+        azure_voicelive_api_version=os.getenv("AZURE_VOICELIVE_API_VERSION", "v1").strip(),
         azure_voicelive_voice=os.getenv("AZURE_VOICELIVE_VOICE", "pt-BR-AntonioNeural").strip(),
     )

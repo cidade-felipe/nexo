@@ -1,10 +1,9 @@
 """Sinalização segura para sessões WebRTC do Azure Voice Live."""
 
-import json
 import logging
 import ssl
 from typing import Literal
-from urllib.parse import urlencode
+from urllib.parse import urlparse
 from uuid import UUID
 
 import httpx
@@ -20,13 +19,6 @@ from app.services.voice_live_store import create_session, list_images, list_mess
 router = APIRouter(prefix="/api/voicelive", tags=["voicelive"])
 LOGGER = logging.getLogger(__name__)
 TLS_CONTEXT = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-LANGUAGE_VOICES = {
-    "pt-BR": "pt-BR-AntonioNeural",
-    "en-US": "en-US-AvaNeural",
-    "es-ES": "es-ES-ElviraNeural",
-}
-
-
 class SessionRequest(BaseModel):
     language: Literal["pt-BR", "en-US", "es-ES"] = "pt-BR"
     resume_session_id: UUID | None = None
@@ -91,8 +83,17 @@ async def create_offer(request: Request) -> Response:
         raise HTTPException(status_code=422, detail="Oferta WebRTC inválida.")
     language = request.headers.get("x-nexo-language", "pt-BR")
     context_session = request.headers.get("x-nexo-context-session", "").strip()
-    voice = LANGUAGE_VOICES.get(language, LANGUAGE_VOICES["pt-BR"])
-    url = f"{settings.azure_voicelive_endpoint}/voice-live/realtime/calls?{urlencode({'api-version': settings.azure_voicelive_api_version, 'model': settings.azure_voicelive_model})}"
+    endpoint = urlparse(settings.azure_voicelive_endpoint)
+    if endpoint.scheme != "https" or not endpoint.hostname:
+        raise HTTPException(status_code=503, detail="Configure AZURE_OPENAI_ENDPOINT com o endpoint HTTPS do recurso OpenAI.")
+    if not endpoint.hostname.endswith(".openai.azure.com"):
+        raise HTTPException(
+            status_code=503,
+            detail="GPT-Live 1.2 com vídeo requer o endpoint Azure OpenAI (*.openai.azure.com). O host services.ai usa outra rota e não serve para esta negociação WebRTC.",
+        )
+    # GPT-Live 1.x usa a API Live v1 do Azure OpenAI, separada da rota
+    # Voice Live Realtime usada pelos modelos anteriores.
+    url = f"{endpoint.scheme}://{endpoint.netloc}/openai/v1/live/sessions"
     try:
         async with httpx.AsyncClient(timeout=30, verify=TLS_CONTEXT) as client:
             instructions = f"{VOICE_LIVE_PROMPT}\nIdioma obrigatório desta sessão: {language}. Use uma única voz e não alterne idiomas durante a resposta."
@@ -104,24 +105,33 @@ async def create_offer(request: Request) -> Response:
                 if context:
                     history = "\n".join(f"{'Usuário' if item['role'] == 'user' else 'NEXO'}: {item['content']}" for item in context)
                     instructions += f"\n\nContexto anterior desta conversa, carregado do histórico salvo. Use-o para manter continuidade e não o repita sem necessidade:\n{history}"
-            session = {
-                "modalities": ["text", "audio"],
-                "input_audio_transcription": {"model": "gpt-realtime-whisper"},
-                "voice": {"type": "azure-standard", "name": voice, "rate":"1.08"},
-                "instructions": instructions,
-                "turn_detection": {"type": "azure_semantic_vad", "silence_duration_ms": 400},
-                "input_audio_noise_reduction": {"type": "azure_deep_noise_suppression"},
-                "input_audio_echo_cancellation": {"type": "server_echo_cancellation"},
-            }
             result = await client.post(
                 url,
-                files={"sdp": (None, offer, "application/sdp"), "session": (None, json.dumps(session), "application/json")},
-                headers={"api-key": settings.azure_voicelive_api_key, "Accept": "application/sdp"},
+                json={
+                    "session": {
+                        "model": settings.azure_voicelive_model,
+                        "instructions": instructions,
+                        "audio": {"output": {"voice": "marin"}},
+                        "delegation": {"type": "client"},
+                    },
+                    "transport": {"type": "webrtc", "sdp": offer},
+                },
+                headers={"api-key": settings.azure_voicelive_api_key, "Accept": "application/json"},
             )
     except httpx.HTTPError as error:
         raise HTTPException(status_code=502, detail="Não foi possível conectar ao Voice Live.") from error
     if result.status_code not in (200, 201):
         detail = result.text[:500].replace(settings.azure_voicelive_api_key, "[redacted]")
-        LOGGER.warning("Voice Live recusou a oferta: status=%s body=%s", result.status_code, detail)
+        LOGGER.warning("GPT-Live recusou a oferta: status=%s host=%s path=%s body=%s", result.status_code, endpoint.hostname, endpoint.path, detail)
+        if result.status_code == 404:
+            raise HTTPException(
+                status_code=502,
+                detail="A rota GPT-Live não foi encontrada neste recurso Azure OpenAI. Confirme o endpoint do recurso e se o deployment GPT-Live está disponível nele.",
+            )
         raise HTTPException(status_code=502, detail="O Voice Live recusou a sessão WebRTC.")
-    return Response(content=result.content, media_type="application/sdp")
+    try:
+        answer = result.json()["transport"]["sdp"]
+    except (ValueError, KeyError, TypeError) as error:
+        LOGGER.warning("GPT-Live retornou uma resposta sem SDP de transporte.")
+        raise HTTPException(status_code=502, detail="O GPT-Live retornou uma resposta inválida.") from error
+    return Response(content=answer, media_type="application/sdp")

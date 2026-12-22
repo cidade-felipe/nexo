@@ -28,6 +28,8 @@ export function useVoiceLive(language: VoiceLanguage) {
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const stillImageStreamRef = useRef<MediaStream | null>(null);
+  const videoSenderRef = useRef<RTCRtpSender | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -36,6 +38,33 @@ export function useVoiceLive(language: VoiceLanguage) {
   const sessionIdRef = useRef<string | null>(null);
   const dataChannelRef = useRef<RTCDataChannel | null>(null);
   const pendingImageRef = useRef<string | null>(null);
+
+  const publishImage = useCallback(async (imageData: string) => {
+    const sender = videoSenderRef.current;
+    if (!sender) return false;
+    try {
+      const image = new Image();
+      image.src = imageData;
+      await image.decode();
+      const scale = Math.min(1, 1280 / image.naturalWidth, 720 / image.naturalHeight);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) return false;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const imageStream = canvas.captureStream(1);
+      const [track] = imageStream.getVideoTracks();
+      if (!track) return false;
+      await sender.replaceTrack(track);
+      stillImageStreamRef.current?.getTracks().forEach((previousTrack) => previousTrack.stop());
+      stillImageStreamRef.current = imageStream;
+      return true;
+    } catch {
+      setError("A imagem foi salva, mas não foi possível enviá-la ao GPT-Live.");
+      return false;
+    }
+  }, []);
 
   const refreshSessions = useCallback(async () => {
     try {
@@ -74,6 +103,9 @@ export function useVoiceLive(language: VoiceLanguage) {
     dataChannelRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    stillImageStreamRef.current?.getTracks().forEach((track) => track.stop());
+    stillImageStreamRef.current = null;
+    videoSenderRef.current = null;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.srcObject = null;
@@ -111,6 +143,7 @@ export function useVoiceLive(language: VoiceLanguage) {
         autoGainControl: true,
         channelCount: 1,
       } });
+      streamRef.current = stream;
       const sessionResponse = await fetch("/api/voicelive/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -146,6 +179,12 @@ export function useVoiceLive(language: VoiceLanguage) {
         } catch { setError("A conversa está ativa, mas não foi possível salvar uma transcrição."); }
       };
       const pc = new RTCPeerConnection();
+      pcRef.current = pc;
+      const videoTransceiver = pc.addTransceiver("video", { direction: "sendonly" });
+      const h264 = RTCRtpSender.getCapabilities("video")?.codecs.filter((codec) => codec.mimeType.toLowerCase() === "video/h264") ?? [];
+      if (!h264.length) throw new Error("Este navegador não oferece H.264 para enviar imagens ao GPT-Live.");
+      videoTransceiver.setCodecPreferences(h264);
+      videoSenderRef.current = videoTransceiver.sender;
       const dataChannel = pc.createDataChannel("voice-live-events");
       dataChannelRef.current = dataChannel;
       dataChannel.onopen = () => {
@@ -154,27 +193,32 @@ export function useVoiceLive(language: VoiceLanguage) {
             const saved = await fetch(`/api/voicelive/sessions/${sessionData.session_id}/images?limit=3`);
             if (!saved.ok || dataChannel.readyState !== "open") return;
             const result = (await saved.json()) as { images: Array<{ image_data: string }> };
-            for (const image of result.images) {
-              dataChannel.send(JSON.stringify({
-                type: "conversation.item.create",
-                item: { type: "message", role: "user", content: [
-                  { type: "input_text", text: "Considere esta imagem como contexto visual da conversa. O usuário poderá perguntar sobre ela." },
-                  { type: "input_image", image_url: image.image_data, detail: "low" },
-                ] },
-              }));
-            }
-            if (result.images.length) dataChannel.send(JSON.stringify({ type: "response.create" }));
+            const latestImage = result.images.at(-1);
+            if (latestImage) await publishImage(latestImage.image_data);
             pendingImageRef.current = null;
           } catch { setError("Não foi possível carregar as imagens salvas desta conversa."); }
         })();
       };
+      const transcriptBuffers: Record<"user" | "assistant", string> = { user: "", assistant: "" };
+      const transcriptTimers: Partial<Record<"user" | "assistant", number>> = {};
+      const flushTranscript = (role: "user" | "assistant") => {
+        const content = transcriptBuffers[role].trim();
+        transcriptBuffers[role] = "";
+        if (content) void saveTranscript(role, crypto.randomUUID(), content);
+      };
       dataChannel.onmessage = (messageEvent) => {
         try {
-          const event = JSON.parse(messageEvent.data) as { type?: string; transcript?: string; text?: string; item_id?: string; response_id?: string };
-          if (event.type === "conversation.item.input_audio_transcription.completed" && event.transcript) {
-            void saveTranscript("user", event.item_id ?? crypto.randomUUID(), event.transcript);
-          } else if ((event.type === "response.audio_transcript.done" || event.type === "response.text.done") && (event.transcript || event.text)) {
-            void saveTranscript("assistant", event.item_id ?? event.response_id ?? crypto.randomUUID(), event.transcript ?? event.text ?? "");
+          const event = JSON.parse(messageEvent.data) as { type?: string; delta?: string; error?: { message?: string } };
+          if (event.type === "session.input_transcript.delta" && event.delta) {
+            transcriptBuffers.user += event.delta;
+            window.clearTimeout(transcriptTimers.user);
+            transcriptTimers.user = window.setTimeout(() => flushTranscript("user"), 900);
+          } else if (event.type === "session.output_transcript.delta" && event.delta) {
+            transcriptBuffers.assistant += event.delta;
+            window.clearTimeout(transcriptTimers.assistant);
+            transcriptTimers.assistant = window.setTimeout(() => flushTranscript("assistant"), 900);
+          } else if (event.type === "error") {
+            setError(event.error?.message ?? "O GPT-Live informou um erro na sessão.");
           }
         } catch { /* Ignora eventos não JSON do canal de controle. */ }
       };
@@ -217,10 +261,11 @@ export function useVoiceLive(language: VoiceLanguage) {
         }, { once: true });
         window.setTimeout(resolve, 3000);
       });
-      const response = await fetch("/api/voicelive/offer", { method: "POST", headers: { "Content-Type": "application/sdp", "X-Nexo-Language": language, "X-Nexo-Context-Session": sessionData.session_id }, body: offer.sdp });
-      if (!response.ok) throw new Error("O Voice Live recusou a conexão.");
-      pcRef.current = pc;
-      streamRef.current = stream;
+      const response = await fetch("/api/voicelive/offer", { method: "POST", headers: { "Content-Type": "application/sdp", "X-Nexo-Language": language, "X-Nexo-Context-Session": sessionData.session_id }, body: pc.localDescription?.sdp ?? offer.sdp });
+      if (!response.ok) {
+        const failure = await response.json().catch(() => null) as { detail?: string } | null;
+        throw new Error(failure?.detail ?? "O GPT-Live recusou a conexão.");
+      }
       await pc.setRemoteDescription({ type: "answer", sdp: await response.text() });
       if (attempt !== attemptRef.current) {
         pc.close();
@@ -234,7 +279,7 @@ export function useVoiceLive(language: VoiceLanguage) {
       setConnecting(false);
       setError(caught instanceof Error ? caught.message : "Não foi possível iniciar a conversa ao vivo.");
     }
-  }, [active, connecting, language, refreshSessions, selectedSessionId, stop]);
+  }, [active, connecting, language, publishImage, refreshSessions, selectedSessionId, stop]);
 
   const sendImage = useCallback(async (imageData: string) => {
     pendingImageRef.current = imageData;
@@ -247,15 +292,8 @@ export function useVoiceLive(language: VoiceLanguage) {
         body: JSON.stringify({ image_data: imageData }),
       });
       if (!response.ok) throw new Error("Não foi possível guardar a imagem.");
-      if (sessionIdRef.current === currentSession && dataChannelRef.current?.readyState === "open") {
-        dataChannelRef.current.send(JSON.stringify({
-          type: "conversation.item.create",
-          item: { type: "message", role: "user", content: [
-            { type: "input_text", text: "Analise esta imagem e considere-a como contexto visual para a conversa." },
-            { type: "input_image", image_url: imageData, detail: "low" },
-          ] },
-        }));
-        dataChannelRef.current.send(JSON.stringify({ type: "response.create" }));
+      if (sessionIdRef.current === currentSession && videoSenderRef.current) {
+        if (!await publishImage(imageData)) throw new Error("Não foi possível transmitir a imagem ao GPT-Live.");
         pendingImageRef.current = null;
       }
       return true;
@@ -263,7 +301,7 @@ export function useVoiceLive(language: VoiceLanguage) {
       setError(caught instanceof Error ? caught.message : "Falha ao salvar a imagem.");
       return false;
     }
-  }, [selectedSessionId]);
+  }, [publishImage, selectedSessionId]);
 
   useEffect(() => stop, [stop]);
   return { available, active, connecting, speaking, error, toggle, stop, sendImage, liveMessages, liveSessions, selectedSessionId, selectConversation, newConversation };
