@@ -78,8 +78,10 @@ async def create_offer(request: Request) -> Response:
     settings = get_settings()
     if not settings.voicelive_configured:
         raise HTTPException(status_code=503, detail="O Voice Live não está configurado no servidor.")
-    offer = (await request.body()).decode("utf-8", errors="strict").strip()
-    if not offer or len(offer) > 200_000 or not offer.startswith("v=0") or "m=audio" not in offer:
+    # Preserve o SDP byte a byte, incluindo o CRLF final exigido por alguns
+    # parsers; strip() aqui provoca invalid_offer/EOF no serviço Live.
+    offer = (await request.body()).decode("utf-8", errors="strict")
+    if not offer.strip() or len(offer) > 200_000 or not offer.lstrip().startswith("v=0") or "m=audio" not in offer:
         raise HTTPException(status_code=422, detail="Oferta WebRTC inválida.")
     language = request.headers.get("x-nexo-language", "pt-BR")
     context_session = request.headers.get("x-nexo-context-session", "").strip()

@@ -261,8 +261,8 @@ export function useVoiceLive(language: VoiceLanguage) {
         }, { once: true });
         window.setTimeout(resolve, 3000);
       });
-      const sdp = pc.localDescription?.sdp?.trim();
-      if (!sdp || !sdp.startsWith("v=0") || !sdp.includes("m=audio")) {
+      const sdp = pc.localDescription?.sdp;
+      if (!sdp || !sdp.trim().startsWith("v=0") || !sdp.includes("m=audio")) {
         throw new Error("O navegador não gerou uma oferta WebRTC de áudio válida.");
       }
       const response = await fetch("/api/voicelive/offer", { method: "POST", headers: { "Content-Type": "application/sdp", "X-Nexo-Language": language, "X-Nexo-Context-Session": sessionData.session_id }, body: sdp });
