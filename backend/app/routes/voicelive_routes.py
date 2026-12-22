@@ -3,15 +3,19 @@
 import json
 import logging
 import ssl
+from typing import Literal
 from urllib.parse import urlencode
+from uuid import UUID
 
 import httpx
 import truststore
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 
 from app.config.env import get_settings
 from app.config.personality import VOICE_LIVE_PROMPT
+from app.services.voice_live_store import create_session, list_messages, list_sessions, save_message
 
 router = APIRouter(prefix="/api/voicelive", tags=["voicelive"])
 LOGGER = logging.getLogger(__name__)
@@ -21,6 +25,36 @@ LANGUAGE_VOICES = {
     "en-US": "en-US-AvaNeural",
     "es-ES": "es-ES-ElviraNeural",
 }
+
+
+class SessionRequest(BaseModel):
+    language: Literal["pt-BR", "en-US", "es-ES"] = "pt-BR"
+
+
+class TranscriptRequest(BaseModel):
+    role: Literal["user", "assistant"]
+    source_item_id: str = Field(min_length=1, max_length=200)
+    content: str = Field(min_length=1, max_length=12_000)
+
+
+@router.post("/sessions", status_code=201)
+async def start_session(payload: SessionRequest) -> dict[str, str]:
+    return {"session_id": create_session(payload.language)}
+
+
+@router.post("/sessions/{session_id}/messages", status_code=201)
+async def save_transcript(session_id: UUID, payload: TranscriptRequest) -> dict[str, object]:
+    return save_message(session_id, payload.role, payload.source_item_id, payload.content.strip())
+
+
+@router.get("/messages")
+async def transcript_history(limit: int = 100) -> dict[str, list[dict[str, object]]]:
+    return {"messages": list_messages(max(1, min(limit, 500)))}
+
+
+@router.get("/sessions")
+async def sessions(limit: int = 50) -> dict[str, list[dict[str, object]]]:
+    return {"sessions": list_sessions(max(1, min(limit, 200)))}
 
 
 @router.post("/offer", response_class=Response)
@@ -38,6 +72,7 @@ async def create_offer(request: Request) -> Response:
         async with httpx.AsyncClient(timeout=30, verify=TLS_CONTEXT) as client:
             session = {
                 "modalities": ["text", "audio"],
+                "input_audio_transcription": {"model": "gpt-realtime-whisper"},
                 "voice": {"type": "azure-standard", "name": voice, "rate":"1.08"},
                 "instructions": f"{VOICE_LIVE_PROMPT}\nIdioma obrigatório desta sessão: {language}. Use uma única voz e não alterne idiomas durante a resposta.",
                 "turn_detection": {"type": "azure_semantic_vad", "silence_duration_ms": 400},

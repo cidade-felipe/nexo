@@ -2,12 +2,30 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type VoiceLanguage = "pt-BR" | "en-US" | "es-ES";
 
+export interface LiveTranscriptMessage {
+  id: number;
+  session_id: string;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+}
+
+export interface LiveConversation {
+  id: string;
+  language: VoiceLanguage;
+  started_at: string;
+  title: string;
+}
+
 export function useVoiceLive(language: VoiceLanguage) {
   const [available, setAvailable] = useState(false);
   const [active, setActive] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [liveMessages, setLiveMessages] = useState<LiveTranscriptMessage[]>([]);
+  const [liveSessions, setLiveSessions] = useState<LiveConversation[]>([]);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -15,6 +33,26 @@ export function useVoiceLive(language: VoiceLanguage) {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const levelFrameRef = useRef<number | null>(null);
   const attemptRef = useRef(0);
+  const sessionIdRef = useRef<string | null>(null);
+
+  const refreshSessions = useCallback(async () => {
+    try {
+      const response = await fetch("/api/voicelive/sessions");
+      if (!response.ok) return;
+      const data = (await response.json()) as { sessions: LiveConversation[] };
+      setLiveSessions(data.sessions);
+    } catch { /* Histórico indisponível não impede o Voice Live. */ }
+  }, []);
+
+  const selectConversation = useCallback(async (sessionId: string) => {
+    try {
+      const response = await fetch("/api/voicelive/messages?limit=500");
+      if (!response.ok) return;
+      const data = (await response.json()) as { messages: LiveTranscriptMessage[] };
+      setSelectedSessionId(sessionId);
+      setLiveMessages(data.messages.filter((message) => message.session_id === sessionId));
+    } catch { setError("Não foi possível carregar essa conversa."); }
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -23,6 +61,8 @@ export function useVoiceLive(language: VoiceLanguage) {
     }).catch(() => setAvailable(false));
     return () => controller.abort();
   }, []);
+
+  useEffect(() => { void refreshSessions(); }, [refreshSessions]);
 
   const stop = useCallback(() => {
     attemptRef.current += 1;
@@ -46,6 +86,14 @@ export function useVoiceLive(language: VoiceLanguage) {
     setConnecting(false);
   }, []);
 
+  const newConversation = useCallback(() => {
+    stop();
+    sessionIdRef.current = null;
+    setSelectedSessionId(null);
+    setLiveMessages([]);
+    setError(null);
+  }, [stop]);
+
   const toggle = useCallback(async () => {
     if (active) { stop(); return; }
     if (connecting || pcRef.current) return;
@@ -59,7 +107,44 @@ export function useVoiceLive(language: VoiceLanguage) {
         autoGainControl: true,
         channelCount: 1,
       } });
+      const sessionResponse = await fetch("/api/voicelive/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ language }),
+      });
+      if (!sessionResponse.ok) throw new Error("Não foi possível criar a conversa ao vivo.");
+      const sessionData = (await sessionResponse.json()) as { session_id: string };
+      sessionIdRef.current = sessionData.session_id;
+      setSelectedSessionId(sessionData.session_id);
+      setLiveMessages([]);
+      const saveTranscript = async (role: "user" | "assistant", itemId: string, content: string) => {
+        const cleanText = content.trim();
+        const currentSession = sessionIdRef.current;
+        if (!cleanText || !currentSession) return;
+        try {
+          const saved = await fetch(`/api/voicelive/sessions/${currentSession}/messages`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ role, source_item_id: itemId, content: cleanText }),
+          });
+          if (!saved.ok) return;
+          const message = (await saved.json()) as LiveTranscriptMessage;
+          setLiveMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
+          void refreshSessions();
+        } catch { setError("A conversa está ativa, mas não foi possível salvar uma transcrição."); }
+      };
       const pc = new RTCPeerConnection();
+      const dataChannel = pc.createDataChannel("voice-live-events");
+      dataChannel.onmessage = (messageEvent) => {
+        try {
+          const event = JSON.parse(messageEvent.data) as { type?: string; transcript?: string; text?: string; item_id?: string; response_id?: string };
+          if (event.type === "conversation.item.input_audio_transcription.completed" && event.transcript) {
+            void saveTranscript("user", event.item_id ?? crypto.randomUUID(), event.transcript);
+          } else if ((event.type === "response.audio_transcript.done" || event.type === "response.text.done") && (event.transcript || event.text)) {
+            void saveTranscript("assistant", event.item_id ?? event.response_id ?? crypto.randomUUID(), event.transcript ?? event.text ?? "");
+          }
+        } catch { /* Ignora eventos não JSON do canal de controle. */ }
+      };
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
       pc.ontrack = (event) => {
         if (attempt !== attemptRef.current || pcRef.current !== pc) return;
@@ -116,7 +201,7 @@ export function useVoiceLive(language: VoiceLanguage) {
       setConnecting(false);
       setError(caught instanceof Error ? caught.message : "Não foi possível iniciar a conversa ao vivo.");
     }
-  }, [active, connecting, language, stop]);
+  }, [active, connecting, language, refreshSessions, stop]);
 
   const sendImage = useCallback((imageData: string) => {
     void imageData;
@@ -124,5 +209,5 @@ export function useVoiceLive(language: VoiceLanguage) {
   }, []);
 
   useEffect(() => stop, [stop]);
-  return { available, active, connecting, speaking, error, toggle, stop, sendImage };
+  return { available, active, connecting, speaking, error, toggle, stop, sendImage, liveMessages, liveSessions, selectedSessionId, selectConversation, newConversation };
 }

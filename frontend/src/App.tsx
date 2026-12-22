@@ -29,6 +29,11 @@ export default function App() {
       liveConnecting={live.connecting}
       liveSpeaking={live.speaking}
       onLiveToggle={() => void live.toggle()}
+      liveMessages={live.liveMessages}
+      liveSessions={live.liveSessions}
+      selectedLiveSessionId={live.selectedSessionId}
+      onSelectLiveConversation={(id) => void live.selectConversation(id)}
+      onNewLiveConversation={live.newConversation}
       language={language}
       onLanguageChange={setLanguage}
     />

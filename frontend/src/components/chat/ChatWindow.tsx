@@ -9,6 +9,7 @@ import { MessageBubble } from "./MessageBubble";
 import { MessageInput } from "./MessageInput";
 import { MarkdownText } from "./MarkdownText";
 import type { VoiceLanguage } from "../../hooks/useVoiceLive";
+import type { LiveConversation, LiveTranscriptMessage } from "../../hooks/useVoiceLive";
 
 interface ChatWindowProps {
   messages: ChatMessage[];
@@ -26,6 +27,11 @@ interface ChatWindowProps {
   liveConnecting: boolean;
   liveSpeaking: boolean;
   onLiveToggle: () => void;
+  liveMessages: LiveTranscriptMessage[];
+  liveSessions: LiveConversation[];
+  selectedLiveSessionId: string | null;
+  onSelectLiveConversation: (id: string) => void;
+  onNewLiveConversation: () => void;
   language: VoiceLanguage;
   onLanguageChange: (language: VoiceLanguage) => void;
   onImageSelected?: (imageData: string) => void;
@@ -35,7 +41,7 @@ export function ChatWindow(props: ChatWindowProps) {
   const historyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (historyRef.current) historyRef.current.scrollTop = historyRef.current.scrollHeight;
-  }, [props.messages]);
+  }, [props.messages, props.liveMessages]);
 
   const latestAssistant = [...props.messages].reverse().find((message) => message.role === "assistant");
   const latestUser = [...props.messages].reverse().find((message) => message.role === "user");
@@ -122,13 +128,25 @@ export function ChatWindow(props: ChatWindowProps) {
 
       <details className="history-panel">
         <summary>
-          <span>Memória da sessão</span>
-          <b>{props.messages.length}</b>
+          <span>Conversas e memória</span>
+          <b>{props.messages.length + props.liveMessages.length}</b>
         </summary>
+        <div className="live-history-controls">
+          <button type="button" onClick={props.onNewLiveConversation}>Nova conversa ao vivo</button>
+          {props.liveSessions.length > 0 && (
+            <select aria-label="Abrir conversa ao vivo salva" value={props.selectedLiveSessionId ?? ""} onChange={(event) => props.onSelectLiveConversation(event.target.value)}>
+              <option value="" disabled>Conversas ao vivo salvas</option>
+              {props.liveSessions.map((session) => <option key={session.id} value={session.id}>{session.title} · {new Date(session.started_at).toLocaleString()}</option>)}
+            </select>
+          )}
+        </div>
         <div className="history-list" ref={historyRef}>
-          {props.messages.length === 0
+          {props.messages.length === 0 && props.liveMessages.length === 0
             ? <p className="history-empty">Nenhuma interação registrada.</p>
-            : props.messages.map((message) => <MessageBubble key={message.id} message={message} />)}
+            : <>
+                {props.messages.map((message) => <MessageBubble key={message.id} message={message} />)}
+                {props.liveMessages.map((message) => <MessageBubble key={`live-${message.id}`} message={{ id: `live-${message.id}`, role: message.role, content: message.content, status: "complete" }} />)}
+              </>}
         </div>
       </details>
     </main>
