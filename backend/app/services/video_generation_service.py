@@ -53,7 +53,7 @@ class VideoGenerationService:
         payload: dict[str, object] = {
             "model": self.settings.azure_fal_video_model,
             "prompt": prompt,
-            "duration": "6",
+            "duration": 6,
             "resolution": "720p",
             # The Pro text route accepts only 16:9/9:16; auto is valid for
             # image-to-video, where the frame determines the aspect ratio.
@@ -96,12 +96,35 @@ class VideoGenerationService:
                 stage = "submit"
             else:
                 stage = "download"
+            provider_error: dict[str, Any] = {}
+            if status >= 400 and stage != "download":
+                try:
+                    body = error.response.json()
+                    candidate = body.get("error", body) if isinstance(body, dict) else {}
+                    if isinstance(candidate, dict):
+                        provider_error = candidate
+                except ValueError:
+                    pass
+            provider_code = _safe_error_field(provider_error.get("code"))
+            provider_type = _safe_error_field(provider_error.get("type"))
+            provider_param = _safe_error_field(provider_error.get("param"))
+            body_preview = _safe_response_preview(
+                error.response.text,
+                prompt=prompt,
+                image_data=image_data,
+                api_key=self.settings.azure_fal_video_api_key,
+            )
             LOGGER.warning(
-                "Fal-LTX request failed: stage=%s status=%s host=%s path=%s",
+                "Fal-LTX request failed: stage=%s status=%s host=%s path=%s content_type=%s upstream_code=%s upstream_type=%s upstream_param=%s upstream_body=%s",
                 stage,
                 status,
                 request_url.host,
                 path,
+                error.response.headers.get("content-type", "unknown"),
+                provider_code,
+                provider_type,
+                provider_param,
+                body_preview,
             )
             if status in {401, 403}:
                 raise AIServiceError("video_authentication_failed", f"O Foundry recusou as credenciais de vídeo (HTTP {status}, etapa {stage}).", 502) from error
@@ -111,6 +134,9 @@ class VideoGenerationService:
                 raise AIServiceError("video_model_not_found", f"A rota ou o deployment de vídeo não foi encontrado (HTTP 404, etapa {stage}).", 502) from error
             if status == 429:
                 raise AIServiceError("video_rate_limited", "O serviço de vídeo está temporariamente no limite.", 429) from error
+            if status == 400:
+                field = f", campo {provider_param}" if provider_param != "unknown" else ""
+                raise AIServiceError("video_request_rejected", f"O Foundry rejeitou a requisição de vídeo (HTTP 400, etapa {stage}{field}).", 502) from error
             raise AIServiceError("video_generation_failed", "Não foi possível gerar o vídeo com o serviço configurado.", 502) from error
         except (httpx.HTTPError, ValueError, TypeError) as error:
             raise AIServiceError("video_generation_unavailable", "O serviço de vídeo está temporariamente indisponível.", 502) from error
@@ -138,3 +164,18 @@ class VideoGenerationService:
             if state in {"FAILED", "CANCELLED"}:
                 raise AIServiceError("video_generation_failed", "O serviço não conseguiu concluir a geração do vídeo.")
         raise AIServiceError("video_generation_timeout", "A geração do vídeo excedeu o tempo limite.", 504)
+
+
+def _safe_error_field(value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        return "unknown"
+    return "".join(character for character in value.strip()[:80] if character.isalnum() or character in "._-") or "unknown"
+
+
+def _safe_response_preview(body: str, *, prompt: str, image_data: str | None, api_key: str) -> str:
+    redacted = body
+    for sensitive_value in (prompt, image_data, api_key):
+        if sensitive_value:
+            redacted = redacted.replace(sensitive_value, "[redacted]")
+    redacted = " ".join(redacted.split())
+    return redacted[:600] or "empty"

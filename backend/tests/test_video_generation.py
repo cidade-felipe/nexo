@@ -81,6 +81,8 @@ async def test_video_generation_sends_prompt_image_and_audio_settings(monkeypatc
     assert call["json"]["image_url"] == image_data
     assert call["json"]["generate_audio"] is True
     assert call["json"]["resolution"] == "720p"
+    assert call["json"]["duration"] == 6
+    assert isinstance(call["json"]["duration"], int)
     assert call["json"]["aspect_ratio"] == "auto"
 
 
@@ -95,6 +97,7 @@ async def test_text_to_video_uses_text_route_and_requires_credentials(monkeypatc
     assert await service.generate("Um robô") == b"mp4-bytes"
     assert client.calls[0][1].endswith("/text-to-video/pro")
     assert client.calls[0][2]["json"]["aspect_ratio"] == "16:9"
+    assert client.calls[0][2]["json"]["duration"] == 6
     with pytest.raises(AIServiceError) as caught:
         await VideoGenerationService(settings(azure_fal_video_api_key=""), client).generate("Um robô")
     assert caught.value.code == "video_generation_not_configured"
@@ -114,6 +117,31 @@ async def test_upstream_status_is_logged_without_logging_the_api_key(caplog):
     assert caught.value.code == "video_authentication_failed"
     assert "stage=submit status=401 host=foundry.example" in caplog.text
     assert "video-key" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_bad_request_logs_only_safe_provider_error_fields(caplog):
+    class BadRequestClient:
+        async def post(self, url, **kwargs):
+            request = httpx.Request("POST", url)
+            response = httpx.Response(400, request=request, json={
+                "error": {
+                    "code": "invalid_parameter",
+                    "type": "invalid_request_error",
+                    "param": "aspect_ratio",
+                    "message": "invalid input prompt private prompt",
+                },
+            })
+            response.raise_for_status()
+
+    with pytest.raises(AIServiceError) as caught:
+        await VideoGenerationService(settings(), BadRequestClient()).generate("private prompt")
+
+    assert caught.value.code == "video_request_rejected"
+    assert "upstream_code=invalid_parameter" in caplog.text
+    assert "upstream_param=aspect_ratio" in caplog.text
+    assert "private prompt" not in caplog.text
+    assert "invalid input prompt [redacted]" in caplog.text
 
 
 def test_video_route_returns_mp4():
