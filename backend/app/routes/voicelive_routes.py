@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from app.config.env import get_settings
 from app.config.personality import VOICE_LIVE_PROMPT
-from app.services.voice_live_store import create_session, list_messages, list_sessions, save_message
+from app.services.voice_live_store import create_session, list_messages, list_sessions, save_message, session_context, session_exists
 
 router = APIRouter(prefix="/api/voicelive", tags=["voicelive"])
 LOGGER = logging.getLogger(__name__)
@@ -29,6 +29,7 @@ LANGUAGE_VOICES = {
 
 class SessionRequest(BaseModel):
     language: Literal["pt-BR", "en-US", "es-ES"] = "pt-BR"
+    resume_session_id: UUID | None = None
 
 
 class TranscriptRequest(BaseModel):
@@ -39,6 +40,8 @@ class TranscriptRequest(BaseModel):
 
 @router.post("/sessions", status_code=201)
 async def start_session(payload: SessionRequest) -> dict[str, str]:
+    if payload.resume_session_id and session_exists(payload.resume_session_id):
+        return {"session_id": str(payload.resume_session_id)}
     return {"session_id": create_session(payload.language)}
 
 
@@ -66,15 +69,25 @@ async def create_offer(request: Request) -> Response:
     if not offer or len(offer) > 200_000:
         raise HTTPException(status_code=422, detail="Oferta WebRTC inválida.")
     language = request.headers.get("x-nexo-language", "pt-BR")
+    context_session = request.headers.get("x-nexo-context-session", "").strip()
     voice = LANGUAGE_VOICES.get(language, LANGUAGE_VOICES["pt-BR"])
     url = f"{settings.azure_voicelive_endpoint}/voice-live/realtime/calls?{urlencode({'api-version': settings.azure_voicelive_api_version, 'model': settings.azure_voicelive_model})}"
     try:
         async with httpx.AsyncClient(timeout=30, verify=TLS_CONTEXT) as client:
+            instructions = f"{VOICE_LIVE_PROMPT}\nIdioma obrigatório desta sessão: {language}. Use uma única voz e não alterne idiomas durante a resposta."
+            if context_session:
+                try:
+                    context = session_context(UUID(context_session))
+                except ValueError:
+                    context = []
+                if context:
+                    history = "\n".join(f"{'Usuário' if item['role'] == 'user' else 'NEXO'}: {item['content']}" for item in context)
+                    instructions += f"\n\nContexto anterior desta conversa, carregado do histórico salvo. Use-o para manter continuidade e não o repita sem necessidade:\n{history}"
             session = {
                 "modalities": ["text", "audio"],
                 "input_audio_transcription": {"model": "gpt-realtime-whisper"},
                 "voice": {"type": "azure-standard", "name": voice, "rate":"1.08"},
-                "instructions": f"{VOICE_LIVE_PROMPT}\nIdioma obrigatório desta sessão: {language}. Use uma única voz e não alterne idiomas durante a resposta.",
+                "instructions": instructions,
                 "turn_detection": {"type": "azure_semantic_vad", "silence_duration_ms": 400},
                 "input_audio_noise_reduction": {"type": "azure_deep_noise_suppression"},
                 "input_audio_echo_cancellation": {"type": "server_echo_cancellation"},

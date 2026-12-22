@@ -110,7 +110,7 @@ export function useVoiceLive(language: VoiceLanguage) {
       const sessionResponse = await fetch("/api/voicelive/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ language }),
+        body: JSON.stringify({ language, ...(selectedSessionId ? { resume_session_id: selectedSessionId } : {}) }),
       });
       if (!sessionResponse.ok) throw new Error("Não foi possível criar a conversa ao vivo.");
       const sessionData = (await sessionResponse.json()) as { session_id: string };
@@ -184,7 +184,7 @@ export function useVoiceLive(language: VoiceLanguage) {
         }, { once: true });
         window.setTimeout(resolve, 3000);
       });
-      const response = await fetch("/api/voicelive/offer", { method: "POST", headers: { "Content-Type": "application/sdp", "X-Nexo-Language": language }, body: offer.sdp });
+      const response = await fetch("/api/voicelive/offer", { method: "POST", headers: { "Content-Type": "application/sdp", "X-Nexo-Language": language, "X-Nexo-Context-Session": sessionData.session_id }, body: offer.sdp });
       if (!response.ok) throw new Error("O Voice Live recusou a conexão.");
       pcRef.current = pc;
       streamRef.current = stream;
@@ -201,7 +201,7 @@ export function useVoiceLive(language: VoiceLanguage) {
       setConnecting(false);
       setError(caught instanceof Error ? caught.message : "Não foi possível iniciar a conversa ao vivo.");
     }
-  }, [active, connecting, language, refreshSessions, stop]);
+  }, [active, connecting, language, refreshSessions, selectedSessionId, stop]);
 
   const sendImage = useCallback((imageData: string) => {
     void imageData;

@@ -64,3 +64,26 @@ def list_sessions(limit: int = 50) -> list[dict[str, object]]:
             (limit,),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def session_context(session_id: UUID, limit: int = 20) -> list[dict[str, str]]:
+    with _connect() as connection:
+        rows = connection.execute(
+            "SELECT role, content FROM voice_messages WHERE session_id = ? ORDER BY id DESC LIMIT ?",
+            (str(session_id), limit),
+        ).fetchall()
+    selected: list[dict[str, str]] = []
+    remaining = 12_000
+    for row in rows:
+        if remaining <= 0:
+            break
+        content = row["content"][-remaining:]
+        selected.append({"role": row["role"], "content": content})
+        remaining -= len(content)
+    return list(reversed(selected))
+
+
+def session_exists(session_id: UUID) -> bool:
+    with _connect() as connection:
+        row = connection.execute("SELECT 1 FROM voice_sessions WHERE id = ?", (str(session_id),)).fetchone()
+    return row is not None

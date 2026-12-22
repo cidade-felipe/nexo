@@ -134,7 +134,7 @@ export function ChatWindow(props: ChatWindowProps) {
         <div className="live-history-controls">
           <button type="button" onClick={props.onNewLiveConversation}>Nova conversa ao vivo</button>
           {props.liveSessions.length > 0 && (
-            <select aria-label="Abrir conversa ao vivo salva" value={props.selectedLiveSessionId ?? ""} onChange={(event) => props.onSelectLiveConversation(event.target.value)}>
+            <select aria-label="Abrir conversa ao vivo salva" disabled={props.liveActive || props.liveConnecting} value={props.selectedLiveSessionId ?? ""} onChange={(event) => props.onSelectLiveConversation(event.target.value)}>
               <option value="" disabled>Conversas ao vivo salvas</option>
               {props.liveSessions.map((session) => <option key={session.id} value={session.id}>{session.title} · {new Date(session.started_at).toLocaleString()}</option>)}
             </select>
