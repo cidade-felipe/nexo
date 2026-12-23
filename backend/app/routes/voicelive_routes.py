@@ -117,7 +117,7 @@ async def create_offer(request: Request) -> Response:
     try:
         async with httpx.AsyncClient(timeout=30, verify=TLS_CONTEXT) as client:
             language_name = SUPPORTED_LANGUAGES[language]
-            instructions = f"{VOICE_LIVE_PROMPT}\nIdioma da interface: {language_name}. Use-o apenas como fallback se não conseguir identificar o idioma falado pelo usuário; a fala mais recente determina o idioma da resposta."
+            instructions = f"{VOICE_LIVE_PROMPT}\nIdioma de fallback: {language_name}. Na primeira resposta, use desde a primeira palavra o idioma detectado na fala mais recente do usuário. Se ele falou português, responda em português do Brasil, sem saudação inicial em inglês. Use o idioma de fallback somente quando não conseguir identificar a fala."
             if context_session:
                 try:
                     context = session_context(UUID(context_session))

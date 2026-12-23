@@ -40,8 +40,18 @@ def test_history_adds_personality_and_limits_messages():
     assert "NEXO" in history[0]["content"]
     assert len(history) == MAX_HISTORY_MESSAGES + 1
     assert history[-1]["content"] == "mensagem 29"
-    assert "latest user message" in history[0]["content"]
-    assert "fallback only" in history[0]["content"]
+    assert "Response language for this turn: Brazilian Portuguese" in history[0]["content"]
+    assert "Use this language from your very first words" in history[0]["content"]
+
+
+def test_portuguese_message_overrides_english_interface_language():
+    history = build_model_history([ChatMessage(role="user", content="Oi Nexo, tudo bem?")], language="en-US")
+    assert "Response language for this turn: Brazilian Portuguese" in history[0]["content"]
+
+
+def test_english_message_keeps_english_interface_language():
+    history = build_model_history([ChatMessage(role="user", content="Hello Nexo, how are you?")], language="en-US")
+    assert "Response language for this turn: English (United States)" in history[0]["content"]
 
 
 @pytest.mark.asyncio

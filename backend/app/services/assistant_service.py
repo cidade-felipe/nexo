@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Sequence
+import re
+import unicodedata
 from typing import Any
 
 from app.config.languages import SUPPORTED_LANGUAGES
@@ -12,6 +14,19 @@ from app.services.ai_client import AIClient
 
 MAX_HISTORY_MESSAGES = 20
 MAX_HISTORY_CHARACTERS = 24_000
+
+PORTUGUESE_MARKERS = frozenset({
+    "ajuda", "boa", "bom", "comigo", "daqui", "dizer", "estou", "fazer", "falando", "fale", "foi", "gostaria",
+    "meu", "minha", "obrigado", "obrigada", "oi", "ola", "pode", "poderia", "preciso", "pra", "seja", "tambem",
+    "tudo", "voce", "voces", "nao", "estao", "ja",
+})
+
+
+def _message_is_portuguese(text: str) -> bool:
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    normalized = "".join(character for character in decomposed if not unicodedata.combining(character))
+    words = set(re.findall(r"[a-z]+", normalized))
+    return bool(words & PORTUGUESE_MARKERS)
 
 
 def build_model_history(messages: Sequence[ChatMessage], language: str = "pt-BR") -> list[dict[str, Any]]:
@@ -24,8 +39,13 @@ def build_model_history(messages: Sequence[ChatMessage], language: str = "pt-BR"
         selected.append(ChatMessage(role=message.role, content=message.content[-remaining:], image_data=message.image_data))
         total += min(len(message.content), remaining)
     selected.reverse()
-    language_name = SUPPORTED_LANGUAGES.get(language, SUPPORTED_LANGUAGES["pt-BR"])
-    system_prompt = f"{SYSTEM_PROMPT}\nSelected interface language (fallback only when the user's message language cannot be identified): {language_name}. The latest user message determines the response language by default."
+    language_code = "pt-BR" if messages and messages[-1].role == "user" and _message_is_portuguese(messages[-1].content) else language
+    language_name = SUPPORTED_LANGUAGES.get(language_code, SUPPORTED_LANGUAGES["pt-BR"])
+    system_prompt = (
+        f"{SYSTEM_PROMPT}\n"
+        f"Response language for this turn: {language_name}. Use this language from your very first words. "
+        "Do not begin in English and then switch. Only change language if the user explicitly asks for a different language."
+    )
     history: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}]
     for item in selected:
         content: Any = item.content
