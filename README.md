@@ -18,6 +18,8 @@ Copie `.env.example` para `.env` somente na raiz e preencha:
 
 O backend normaliza o endpoint do Azure OpenAI para `/openai/v1/`. `AZURE_OPENAI_API_VERSION` fica disponível para uma futura alternativa por Chat Completions, mas não é usada pela Responses API v1. Consulte a [Responses API no Azure](https://learn.microsoft.com/azure/ai-services/openai/chatgpt-quickstart?pivots=programming-language-python), a [lista de vozes](https://learn.microsoft.com/azure/ai-services/speech-service/language-support) e a [documentação de prosódia SSML](https://learn.microsoft.com/azure/ai-services/speech-service/speech-synthesis-markup-voice).
 
+A API rejeita requisições de mutação enviadas por uma origem de navegador diferente de `FRONTEND_URL`. Corpos HTTP têm limite de 32 MiB; áudio para detecção de idioma e SDP WebRTC têm os limites menores de 5.000.000 e 200.000 bytes, respectivamente. O backend é destinado ao uso local: ele não implementa autenticação de contas e não deve ser exposto diretamente à rede.
+
 Nunca exponha o `.env` ao frontend ou faça commit dele. `AZURE_SPEECH_ENABLED` começa como `false`: nesse modo o controle de voz fica indisponível e o chat em texto continua funcionando normalmente, mesmo que existam valores antigos de Speech. Sem as credenciais do deployment de IA, a API inicia e o chat mostra um erro de configuração.
 
 Para criar uma imagem, escreva a descrição no campo de mensagem e use o botão **✦** ao lado de **Enviar**. Para editar, anexe uma imagem PNG/JPEG, descreva a alteração e use o botão **✎**. A imagem original e o resultado aparecem na conversa. A geração usa o deployment indicado em `AZURE_OPENAI_IMAGE_MODEL`; a chave fica somente no backend.

@@ -178,6 +178,12 @@ FILES: dict[str, str] = {
    "backend/app/middleware/error_handler.py": _py_stub(
       "registrar o tratamento centralizado de erros do FastAPI."
    ),
+   "backend/app/middleware/origin_check.py": _py_stub(
+      "rejeitar mutações iniciadas por páginas de origens não permitidas."
+   ),
+   "backend/app/middleware/request_size_limit.py": _py_stub(
+      "limitar o tamanho do corpo HTTP antes de carregá-lo em memória."
+   ),
    "backend/app/schemas/__init__.py": _py_stub("pacote de schemas da API."),
    "backend/app/schemas/chat.py": _py_stub(
       "definir os modelos Pydantic de mensagens e requisições do chat."
@@ -208,6 +214,12 @@ FILES: dict[str, str] = {
    ),
    "backend/tests/test_video_generation.py": _py_stub(
       "testar a geração e a rota de vídeos com o provedor mockado."
+   ),
+   "backend/tests/test_origin_check.py": _py_stub(
+      "testar bloqueio de requisições de mutação cross-origin."
+   ),
+   "backend/tests/test_request_size_limit.py": _py_stub(
+      "testar limite e replay dos corpos de requisição HTTP."
    ),
    "requirements.txt": (
       "fastapi==0.168.4\n"
