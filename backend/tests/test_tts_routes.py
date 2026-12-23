@@ -105,6 +105,52 @@ def test_realtime_21_uses_ephemeral_secret_for_sdp_exchange(monkeypatch):
     assert "api-key" not in calls_request["headers"]
 
 
+def test_gpt_live_uses_live_sessions_endpoint(monkeypatch):
+    offer = "v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"
+    answer = "v=0\r\no=- 2 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n"
+    settings = SimpleNamespace(
+        voicelive_configured=True,
+        azure_voicelive_endpoint="https://resource.openai.azure.com",
+        azure_voicelive_api_key="test-key",
+        azure_voicelive_model="gpt-live-1.2",
+        azure_voicelive_voice="ash",
+    )
+    captured = {}
+
+    class FakeResponse:
+        status_code = 201
+
+        def json(self):
+            return {"transport": {"sdp": answer}}
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return None
+
+        async def post(self, url, **kwargs):
+            captured["url"] = url
+            captured.update(kwargs)
+            return FakeResponse()
+
+    monkeypatch.setattr(voicelive_routes, "get_settings", lambda: settings)
+    monkeypatch.setattr(voicelive_routes.httpx, "AsyncClient", lambda **_: FakeClient())
+    response = TestClient(app).post(
+        "/api/voicelive/offer",
+        content=offer,
+        headers={"content-type": "application/sdp", "x-nexo-language": "pt-BR"},
+    )
+
+    assert response.status_code == 200
+    assert response.text == answer
+    assert captured["url"].endswith("/openai/v1/live/sessions")
+    assert captured["headers"]["api-key"] == "test-key"
+    assert captured["json"]["session"]["model"] == "gpt-live-1.2"
+    assert captured["json"]["transport"]["sdp"] == offer
+
+
 def test_tts_returns_encoded_audio_chunks():
     app.dependency_overrides[get_speech_service] = lambda: SuccessfulSpeech()
     try:

@@ -183,7 +183,7 @@ def get_settings() -> Settings:
         fal_endpoint = ""
     voicelive_model = os.getenv("AZURE_VOICELIVE_MODEL", "").strip()
     if not voicelive_model or voicelive_model == "gpt-realtime":
-        voicelive_model = "gpt-realtime-2.1"
+        voicelive_model = "gpt-live-1.2"
     voicelive_voice = os.getenv("AZURE_VOICELIVE_VOICE", "ash").strip().lower()
     if voicelive_model.lower().startswith("gpt-realtime-2.1"):
         if voicelive_voice not in OPENAI_REALTIME_VOICES:
