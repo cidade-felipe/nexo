@@ -58,7 +58,7 @@ async function captureOpeningUtterance(stream: MediaStream, signal: AbortSignal)
       const elapsed = performance.now() - startedAt;
       if (
         signal.aborted
-        || (!hasSpeech && elapsed >= 4_000)
+        || (!hasSpeech && elapsed >= 2_000)
         || (hasSpeech && utteranceStartedAt && performance.now() - utteranceStartedAt >= 8_000)
       ) {
         finish();
