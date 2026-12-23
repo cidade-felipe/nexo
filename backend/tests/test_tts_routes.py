@@ -26,6 +26,12 @@ def test_tts_rejects_invalid_text():
     assert response.json()["error"]["code"] == "invalid_request"
 
 
+def test_health_exposes_tts_roboticity_without_credentials():
+    response = TestClient(app).get("/api/health")
+    assert response.status_code == 200
+    assert 0 <= response.json()["ttsRoboticity"] <= 100
+
+
 def test_tts_returns_encoded_audio_chunks():
     app.dependency_overrides[get_speech_service] = lambda: SuccessfulSpeech()
     try:

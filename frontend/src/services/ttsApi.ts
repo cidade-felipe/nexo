@@ -7,11 +7,19 @@ export class TTSApiError extends Error {
   }
 }
 
-export async function getTTSAvailability(signal?: AbortSignal): Promise<boolean> {
+export interface TTSAvailability {
+  available: boolean;
+  roboticity: number;
+}
+
+export async function getTTSAvailability(signal?: AbortSignal): Promise<TTSAvailability> {
   const response = await fetch("/api/health", { signal });
-  if (!response.ok) return false;
-  const payload = await response.json() as { ttsConfigured?: boolean };
-  return payload.ttsConfigured === true;
+  if (!response.ok) return { available: false, roboticity: 0 };
+  const payload = await response.json() as { ttsConfigured?: boolean; ttsRoboticity?: number };
+  return {
+    available: payload.ttsConfigured === true,
+    roboticity: Math.max(0, Math.min(100, payload.ttsRoboticity ?? 0)),
+  };
 }
 
 export async function requestSpeech(text: string, language: VoiceLanguage, signal?: AbortSignal): Promise<Blob[]> {

@@ -9,11 +9,14 @@ const STORAGE_KEY = "nexo:read-aloud";
 export function useTextToSpeech() {
   const [enabled, setEnabled] = useState(() => localStorage.getItem(STORAGE_KEY) === "true");
   const [available, setAvailable] = useState(false);
+  const [roboticity, setRoboticity] = useState(0);
   const [status, setStatus] = useState<TTSStatus>("disabled");
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const urlRef = useRef<string | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const audioCleanupRef = useRef<(() => void) | null>(null);
   const generationRef = useRef(0);
   const spokenIdsRef = useRef(new Set<string>());
 
@@ -21,6 +24,8 @@ export function useTextToSpeech() {
     generationRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
+    audioCleanupRef.current?.();
+    audioCleanupRef.current = null;
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.src = "";
@@ -31,21 +36,75 @@ export function useTextToSpeech() {
     setStatus(enabled ? "idle" : "disabled");
   }, [enabled]);
 
-  const playBlob = useCallback((blob: Blob, generation: number) => {
+  const playBlob = useCallback((blob: Blob, generation: number, intensity: number) => {
     return new Promise<void>((resolve, reject) => {
       if (generation !== generationRef.current) return reject(new DOMException("Cancelado", "AbortError"));
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       urlRef.current = url;
       audioRef.current = audio;
+      let source: MediaElementAudioSourceNode | null = null;
+      let dryGain: GainNode | null = null;
+      let ringModulator: GainNode | null = null;
+      let wetGain: GainNode | null = null;
+      let oscillator: OscillatorNode | null = null;
+      let oscillatorStarted = false;
+      let cleaned = false;
       const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        if (oscillatorStarted) {
+          try { oscillator?.stop(); } catch { /* O oscilador pode já ter parado. */ }
+        }
+        source?.disconnect();
+        dryGain?.disconnect();
+        ringModulator?.disconnect();
+        wetGain?.disconnect();
+        oscillator?.disconnect();
         URL.revokeObjectURL(url);
         if (urlRef.current === url) urlRef.current = null;
         if (audioRef.current === audio) audioRef.current = null;
+        if (audioCleanupRef.current === cleanup) audioCleanupRef.current = null;
       };
+      audioCleanupRef.current = cleanup;
       audio.onended = () => { cleanup(); resolve(); };
       audio.onerror = () => { cleanup(); reject(new Error("Falha ao reproduzir o áudio.")); };
-      audio.play().catch((playError) => { cleanup(); reject(playError); });
+      void (async () => {
+        try {
+          const AudioContextConstructor = window.AudioContext;
+          if (intensity > 0 && AudioContextConstructor) {
+            const context = audioContextRef.current ?? new AudioContextConstructor();
+            audioContextRef.current = context;
+            source = context.createMediaElementSource(audio);
+            dryGain = context.createGain();
+            ringModulator = context.createGain();
+            wetGain = context.createGain();
+            oscillator = context.createOscillator();
+
+            const mix = intensity / 100;
+            dryGain.gain.value = 1 - mix * 0.72;
+            wetGain.gain.value = mix * 0.82;
+            ringModulator.gain.value = 0;
+            oscillator.type = "sine";
+            oscillator.frequency.value = 34;
+
+            source.connect(dryGain);
+            dryGain.connect(context.destination);
+            source.connect(ringModulator);
+            ringModulator.connect(wetGain);
+            wetGain.connect(context.destination);
+            oscillator.connect(ringModulator.gain);
+            oscillator.start();
+            oscillatorStarted = true;
+            if (context.state === "suspended") await context.resume();
+          }
+          if (generation !== generationRef.current) throw new DOMException("Cancelado", "AbortError");
+          await audio.play();
+        } catch (playError) {
+          cleanup();
+          reject(playError);
+        }
+      })();
     });
   }, []);
 
@@ -63,7 +122,7 @@ export function useTextToSpeech() {
       if (generation !== generationRef.current) return;
       for (const chunk of chunks) {
         setStatus("speaking");
-        await playBlob(chunk, generation);
+        await playBlob(chunk, generation, roboticity);
       }
       if (generation === generationRef.current) setStatus("idle");
     } catch (caught) {
@@ -81,11 +140,16 @@ export function useTextToSpeech() {
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
     }
-  }, [available, enabled, playBlob, stop]);
+  }, [available, enabled, playBlob, roboticity, stop]);
 
   const toggle = useCallback(() => {
     if (!available) return;
     const next = !enabled;
+    if (next && typeof window !== "undefined" && window.AudioContext) {
+      const context = audioContextRef.current ?? new window.AudioContext();
+      audioContextRef.current = context;
+      void context.resume().catch(() => undefined);
+    }
     if (!next) stop();
     localStorage.setItem(STORAGE_KEY, String(next));
     setEnabled(next);
@@ -96,9 +160,10 @@ export function useTextToSpeech() {
   useEffect(() => {
     const controller = new AbortController();
     void getTTSAvailability(controller.signal)
-      .then((isAvailable) => {
-        setAvailable(isAvailable);
-        if (!isAvailable) {
+      .then((availability) => {
+        setAvailable(availability.available);
+        setRoboticity(availability.roboticity);
+        if (!availability.available) {
           localStorage.setItem(STORAGE_KEY, "false");
           setEnabled(false);
           setStatus("disabled");
@@ -129,6 +194,10 @@ export function useTextToSpeech() {
     abortRef.current?.abort();
     audioRef.current?.pause();
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    audioCleanupRef.current?.();
+    if (audioContextRef.current && audioContextRef.current.state !== "closed") {
+      void audioContextRef.current.close();
+    }
   }, []);
 
   return { available, enabled, status, error, toggle, stop, speak };
