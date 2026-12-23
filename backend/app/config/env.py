@@ -109,6 +109,13 @@ class Settings:
         )
 
     @property
+    def speech_recognition_configured(self) -> bool:
+        return all(
+            is_configured_value(value)
+            for value in (self.azure_speech_key, self.azure_speech_region)
+        )
+
+    @property
     def voicelive_configured(self) -> bool:
         return all(is_configured_value(value) for value in (
             self.azure_voicelive_endpoint, self.azure_voicelive_api_key, self.azure_voicelive_model,

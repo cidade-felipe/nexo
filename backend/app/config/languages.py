@@ -16,6 +16,7 @@ SUPPORTED_LANGUAGES: Final[dict[str, str]] = {
 }
 
 LIVE_VOICES: Final[dict[str, str]] = {
+    "pt-BR": "tempo",
     "en-US": "meridian",
     "es-ES": "lino",
     "fr-FR": "sillage",

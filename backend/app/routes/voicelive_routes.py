@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from app.config.env import get_settings
 from app.config.languages import SUPPORTED_LANGUAGES, select_live_voice
 from app.config.personality import VOICE_LIVE_PROMPT
+from app.services.speech_language_detection import SpeechLanguageDetectionError, SpeechLanguageDetector
 from app.services.voice_live_store import create_session, list_images, list_messages, list_sessions, save_image, save_message, session_context, session_exists
 
 router = APIRouter(prefix="/api/voicelive", tags=["voicelive"])
@@ -42,6 +43,18 @@ async def start_session(payload: SessionRequest) -> dict[str, str]:
     if payload.resume_session_id and session_exists(payload.resume_session_id):
         return {"session_id": str(payload.resume_session_id)}
     return {"session_id": create_session(payload.language)}
+
+
+@router.post("/detect-language")
+async def detect_speech_language(request: Request) -> dict[str, str | None]:
+    audio = await request.body()
+    try:
+        language = await SpeechLanguageDetector().detect(audio)
+    except SpeechLanguageDetectionError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return {"language": language}
 
 
 @router.post("/sessions/{session_id}/messages", status_code=201)

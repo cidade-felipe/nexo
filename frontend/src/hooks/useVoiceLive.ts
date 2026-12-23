@@ -20,6 +20,125 @@ export interface LiveConversation {
 
 export type LiveImageStatus = "idle" | "queued" | "sending" | "ready";
 
+async function captureOpeningUtterance(stream: MediaStream, signal: AbortSignal): Promise<Blob | null> {
+  if (!window.MediaRecorder) return null;
+  const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
+  const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+  const chunks: BlobPart[] = [];
+  const context = new AudioContext();
+  await context.resume();
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 512;
+  context.createMediaStreamSource(stream).connect(analyser);
+  const samples = new Uint8Array(analyser.fftSize);
+
+  return await new Promise<Blob | null>((resolve) => {
+    let hasSpeech = false;
+    let speechStartedAt = 0;
+    let quietStartedAt = 0;
+    let frame = 0;
+    let finished = false;
+    const startedAt = performance.now();
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      cancelAnimationFrame(frame);
+      signal.removeEventListener("abort", onAbort);
+      recorder.stop();
+    };
+    const onAbort = () => finish();
+    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+    recorder.onstop = () => {
+      void context.close();
+      resolve(hasSpeech && chunks.length ? new Blob(chunks, { type: recorder.mimeType || "audio/webm" }) : null);
+    };
+    const monitor = () => {
+      if (finished) return;
+      if (signal.aborted || performance.now() - startedAt >= 8_000) { finish(); return; }
+      analyser.getByteTimeDomainData(samples);
+      let squareSum = 0;
+      for (const sample of samples) { const value = (sample - 128) / 128; squareSum += value * value; }
+      const now = performance.now();
+      const loud = Math.sqrt(squareSum / samples.length) > 0.018;
+      if (loud) {
+        quietStartedAt = 0;
+        if (!speechStartedAt) speechStartedAt = now;
+        if (now - speechStartedAt >= 180) hasSpeech = true;
+      } else {
+        speechStartedAt = 0;
+        if (hasSpeech) {
+          if (!quietStartedAt) quietStartedAt = now;
+          if (now - quietStartedAt >= 650) { finish(); return; }
+        }
+      }
+      frame = requestAnimationFrame(monitor);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    recorder.start(100);
+    frame = requestAnimationFrame(monitor);
+  });
+}
+
+async function toSpeechWav(blob: Blob): Promise<Blob> {
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+    const targetRate = 16_000;
+    const frameCount = Math.max(1, Math.ceil(decoded.duration * targetRate));
+    const mono = new Float32Array(frameCount);
+    const ratio = decoded.sampleRate / targetRate;
+    for (let index = 0; index < frameCount; index += 1) {
+      const sourceIndex = index * ratio;
+      const left = Math.min(decoded.length - 1, Math.floor(sourceIndex));
+      const right = Math.min(decoded.length - 1, left + 1);
+      const fraction = sourceIndex - left;
+      let value = 0;
+      for (let channel = 0; channel < decoded.numberOfChannels; channel += 1) {
+        const data = decoded.getChannelData(channel);
+        value += data[left] * (1 - fraction) + data[right] * fraction;
+      }
+      mono[index] = value / decoded.numberOfChannels;
+    }
+    const wav = new ArrayBuffer(44 + mono.length * 2);
+    const view = new DataView(wav);
+    const write = (offset: number, value: string) => [...value].forEach((char, index) => view.setUint8(offset + index, char.charCodeAt(0)));
+    write(0, "RIFF"); view.setUint32(4, 36 + mono.length * 2, true); write(8, "WAVE");
+    write(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true); view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    write(36, "data"); view.setUint32(40, mono.length * 2, true);
+    for (let index = 0; index < mono.length; index += 1) {
+      const sample = Math.max(-1, Math.min(1, mono[index]));
+      view.setInt16(44 + index * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+    return new Blob([wav], { type: "audio/wav" });
+  } finally {
+    await context.close();
+  }
+}
+
+async function replayOpeningUtterance(pc: RTCPeerConnection, micTrack: MediaStreamTrack, blob: Blob): Promise<void> {
+  const sender = pc.getSenders().find((candidate) => candidate.track?.kind === "audio");
+  if (!sender) return;
+  const context = new AudioContext();
+  const destination = context.createMediaStreamDestination();
+  const source = context.createBufferSource();
+  await context.resume();
+  source.buffer = await context.decodeAudioData(await blob.arrayBuffer());
+  source.connect(destination);
+  try {
+    await sender.replaceTrack(destination.stream.getAudioTracks()[0]);
+    await new Promise<void>((resolve) => {
+      source.onended = () => resolve();
+      source.start();
+    });
+  } finally {
+    await sender.replaceTrack(micTrack);
+    destination.stream.getTracks().forEach((track) => track.stop());
+    await context.close();
+  }
+}
+
 export function useVoiceLive(language: VoiceLanguage) {
   const [available, setAvailable] = useState(false);
   const [realtimeApi, setRealtimeApi] = useState(false);
@@ -45,6 +164,7 @@ export function useVoiceLive(language: VoiceLanguage) {
   const sessionIdRef = useRef<string | null>(null);
   const dataChannelRef = useRef<RTCDataChannel | null>(null);
   const pendingImageRef = useRef<string | null>(null);
+  const openingCaptureRef = useRef<AbortController | null>(null);
 
   const publishImage = useCallback(async (imageData: string) => {
     setImageStatus("sending");
@@ -183,6 +303,8 @@ export function useVoiceLive(language: VoiceLanguage) {
 
   const stop = useCallback(() => {
     attemptRef.current += 1;
+    openingCaptureRef.current?.abort();
+    openingCaptureRef.current = null;
     sessionReadyRef.current = false;
     pcRef.current?.close();
     pcRef.current = null;
@@ -233,10 +355,30 @@ export function useVoiceLive(language: VoiceLanguage) {
         channelCount: 1,
       } });
       streamRef.current = stream;
+      const openingCapture = new AbortController();
+      openingCaptureRef.current = openingCapture;
+      const openingUtterance = await captureOpeningUtterance(stream, openingCapture.signal);
+      openingCaptureRef.current = null;
+      let sessionLanguage = language;
+      if (openingUtterance) {
+        try {
+          const wav = await toSpeechWav(openingUtterance);
+          const detection = await fetch("/api/voicelive/detect-language", {
+            method: "POST",
+            headers: { "Content-Type": "audio/wav" },
+            body: wav,
+          });
+          if (detection.ok) {
+            const result = await detection.json() as { language?: VoiceLanguage | null };
+            if (result.language) sessionLanguage = result.language;
+          }
+        } catch { /* Se a detecção falhar, usa o idioma escolhido na interface. */ }
+      }
+      if (attempt !== attemptRef.current) return;
       const sessionResponse = await fetch("/api/voicelive/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ language, ...(selectedSessionId ? { resume_session_id: selectedSessionId } : {}) }),
+        body: JSON.stringify({ language: sessionLanguage, ...(selectedSessionId ? { resume_session_id: selectedSessionId } : {}) }),
       });
       if (!sessionResponse.ok) throw new Error("Não foi possível criar a conversa ao vivo.");
       const sessionData = (await sessionResponse.json()) as { session_id: string };
@@ -382,6 +524,8 @@ export function useVoiceLive(language: VoiceLanguage) {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
+      const micTrack = stream.getAudioTracks()[0];
+      if (openingUtterance && micTrack) await replayOpeningUtterance(pc, micTrack, openingUtterance);
       setActive(true);
       setConnecting(false);
     } catch (caught) {
