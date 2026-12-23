@@ -35,6 +35,7 @@ async function captureOpeningUtterance(stream: MediaStream, signal: AbortSignal)
   return await new Promise<Blob | null>((resolve) => {
     let hasSpeech = false;
     let speechStartedAt = 0;
+    let utteranceStartedAt = 0;
     let quietStartedAt = 0;
     let frame = 0;
     let finished = false;
@@ -54,7 +55,15 @@ async function captureOpeningUtterance(stream: MediaStream, signal: AbortSignal)
     };
     const monitor = () => {
       if (finished) return;
-      if (signal.aborted || performance.now() - startedAt >= 8_000) { finish(); return; }
+      const elapsed = performance.now() - startedAt;
+      if (
+        signal.aborted
+        || (!hasSpeech && elapsed >= 4_000)
+        || (hasSpeech && utteranceStartedAt && performance.now() - utteranceStartedAt >= 8_000)
+      ) {
+        finish();
+        return;
+      }
       analyser.getByteTimeDomainData(samples);
       let squareSum = 0;
       for (const sample of samples) { const value = (sample - 128) / 128; squareSum += value * value; }
@@ -63,12 +72,15 @@ async function captureOpeningUtterance(stream: MediaStream, signal: AbortSignal)
       if (loud) {
         quietStartedAt = 0;
         if (!speechStartedAt) speechStartedAt = now;
-        if (now - speechStartedAt >= 180) hasSpeech = true;
+        if (now - speechStartedAt >= 120) {
+          hasSpeech = true;
+          if (!utteranceStartedAt) utteranceStartedAt = speechStartedAt;
+        }
       } else {
         speechStartedAt = 0;
         if (hasSpeech) {
           if (!quietStartedAt) quietStartedAt = now;
-          if (now - quietStartedAt >= 650) { finish(); return; }
+          if (now - quietStartedAt >= 450) { finish(); return; }
         }
       }
       frame = requestAnimationFrame(monitor);
