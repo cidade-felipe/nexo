@@ -13,7 +13,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from app.config.env import get_settings
-from app.config.languages import LIVE_VOICES, SUPPORTED_LANGUAGES
+from app.config.languages import SUPPORTED_LANGUAGES, select_live_voice
 from app.config.personality import VOICE_LIVE_PROMPT
 from app.services.voice_live_store import create_session, list_images, list_messages, list_sessions, save_image, save_message, session_context, session_exists
 
@@ -112,7 +112,7 @@ async def create_offer(request: Request) -> Response:
     try:
         async with httpx.AsyncClient(timeout=30, verify=TLS_CONTEXT) as client:
             language_name = SUPPORTED_LANGUAGES[language]
-            instructions = f"{VOICE_LIVE_PROMPT}\nRequired language for this session: {language_name}. Use one voice and do not switch languages during a response."
+            instructions = f"{VOICE_LIVE_PROMPT}\nIdioma da interface: {language_name}. Use isso apenas como contexto auxiliar; identifique o idioma falado pelo usuário e responda nele."
             if context_session:
                 try:
                     context = session_context(UUID(context_session))
@@ -127,7 +127,7 @@ async def create_offer(request: Request) -> Response:
                     "session": {
                         "model": settings.azure_voicelive_model,
                         "instructions": instructions,
-                        "audio": {"output": {"voice": LIVE_VOICES.get(language, settings.azure_voicelive_voice)}},
+                        "audio": {"output": {"voice": select_live_voice(language, settings.azure_voicelive_voice, settings.azure_voicelive_model)}},
                         "delegation": {"type": "client"},
                     },
                     "transport": {"type": "webrtc", "sdp": offer},

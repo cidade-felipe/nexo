@@ -12,6 +12,8 @@ from urllib.parse import urlparse, urlunparse
 
 from dotenv import load_dotenv
 
+from app.config.languages import OPENAI_REALTIME_VOICES
+
 LOGGER = logging.getLogger(__name__)
 ROOT_DIR = Path(__file__).resolve().parents[3]
 ENV_PATH = ROOT_DIR / ".env"
@@ -82,9 +84,9 @@ class Settings:
     speech_timeout_seconds: float = 30.0
     azure_voicelive_endpoint: str = ""
     azure_voicelive_api_key: str = ""
-    azure_voicelive_model: str = "gpt-live-1.2"
+    azure_voicelive_model: str = "gpt-realtime-2.1"
     azure_voicelive_api_version: str = "v1"
-    azure_voicelive_voice: str = "tempo"
+    azure_voicelive_voice: str = "ash"
     azure_openai_image_api_key: str = ""
     azure_openai_image_endpoint: str = ""
     azure_openai_image_model: str = "gpt-image-2.6-sunburst"
@@ -181,9 +183,13 @@ def get_settings() -> Settings:
         fal_endpoint = ""
     voicelive_model = os.getenv("AZURE_VOICELIVE_MODEL", "").strip()
     if not voicelive_model or voicelive_model == "gpt-realtime":
-        voicelive_model = "gpt-live-1.2"
-    voicelive_voice = os.getenv("AZURE_VOICELIVE_VOICE", "tempo").strip()
-    if voicelive_voice.lower() in {"marin", "pt-br-antonioneural"}:
+        voicelive_model = "gpt-realtime-2.1"
+    voicelive_voice = os.getenv("AZURE_VOICELIVE_VOICE", "ash").strip().lower()
+    if voicelive_model.lower().startswith("gpt-realtime-2.1"):
+        if voicelive_voice not in OPENAI_REALTIME_VOICES:
+            LOGGER.warning("Voz inválida para gpt-realtime-2.1 em AZURE_VOICELIVE_VOICE; usando ash.")
+            voicelive_voice = "ash"
+    elif voicelive_voice in {"marin", "pt-br-antonioneural"}:
         voicelive_voice = "tempo"
     voicelive_key = os.getenv("AZURE_VOICELIVE_API_KEY", "").strip()
     voicelive_endpoint = os.getenv("AZURE_VOICELIVE_ENDPOINT", "").strip().rstrip("/")

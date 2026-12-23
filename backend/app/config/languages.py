@@ -27,6 +27,17 @@ LIVE_VOICES: Final[dict[str, str]] = {
     "ar-EG": "nader",
 }
 
+OPENAI_REALTIME_VOICES: Final[frozenset[str]] = frozenset({
+    "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar",
+})
+
+
+def select_live_voice(language: str, configured_voice: str, model: str) -> str:
+    if model.lower().startswith("gpt-realtime-2.1"):
+        candidate = configured_voice.strip().lower()
+        return candidate if candidate in OPENAI_REALTIME_VOICES else "ash"
+    return LIVE_VOICES.get(language, configured_voice)
+
 AZURE_SPEECH_VOICES: Final[dict[str, str]] = {
     "en-US": "en-US-GuyNeural",
     "es-ES": "es-ES-AlvaroNeural",

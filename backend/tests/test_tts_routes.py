@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.config.languages import select_live_voice
 from app.main import app
 from app.routes.tts_routes import get_speech_service
 from app.services.azure_speech_service import AudioChunk, SpeechServiceError
@@ -30,6 +31,15 @@ def test_health_exposes_tts_roboticity_without_credentials():
     response = TestClient(app).get("/api/health")
     assert response.status_code == 200
     assert 0 <= response.json()["ttsRoboticity"] <= 100
+
+
+def test_realtime_21_uses_one_configured_voice_for_portuguese_and_english():
+    assert select_live_voice("pt-BR", "ash", "gpt-realtime-2.1") == "ash"
+    assert select_live_voice("en-US", "ash", "gpt-realtime-2.1") == "ash"
+
+
+def test_realtime_21_falls_back_to_ash_for_legacy_voice_ids():
+    assert select_live_voice("pt-BR", "tempo", "gpt-realtime-2.1") == "ash"
 
 
 def test_tts_returns_encoded_audio_chunks():
