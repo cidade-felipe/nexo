@@ -37,6 +37,7 @@ def create_app() -> FastAPI:
             "ttsConfigured": settings.tts_configured,
             "ttsRoboticity": settings.azure_speech_roboticity,
             "voiceLiveConfigured": settings.voicelive_configured,
+            "voiceLiveModel": settings.azure_voicelive_model,
             "videoConfigured": settings.video_generation_configured,
         }
 

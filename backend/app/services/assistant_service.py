@@ -25,7 +25,7 @@ def build_model_history(messages: Sequence[ChatMessage], language: str = "pt-BR"
         total += min(len(message.content), remaining)
     selected.reverse()
     language_name = SUPPORTED_LANGUAGES.get(language, SUPPORTED_LANGUAGES["pt-BR"])
-    system_prompt = f"{SYSTEM_PROMPT}\nRespond in {language_name} unless the user explicitly asks for another language. Keep the same language throughout the answer."
+    system_prompt = f"{SYSTEM_PROMPT}\nSelected interface language (fallback only when the user's message language cannot be identified): {language_name}. The latest user message determines the response language by default."
     history: list[dict[str, Any]] = [{"role": "system", "content": system_prompt}]
     for item in selected:
         content: Any = item.content

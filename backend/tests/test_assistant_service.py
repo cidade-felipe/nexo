@@ -40,6 +40,8 @@ def test_history_adds_personality_and_limits_messages():
     assert "NEXO" in history[0]["content"]
     assert len(history) == MAX_HISTORY_MESSAGES + 1
     assert history[-1]["content"] == "mensagem 29"
+    assert "latest user message" in history[0]["content"]
+    assert "fallback only" in history[0]["content"]
 
 
 @pytest.mark.asyncio

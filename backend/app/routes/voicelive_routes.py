@@ -1,5 +1,6 @@
 """Sinalização segura para sessões WebRTC do Azure Voice Live."""
 
+import json
 import logging
 import ssl
 from typing import Literal
@@ -106,13 +107,17 @@ async def create_offer(request: Request) -> Response:
             status_code=503,
             detail="AZURE_VOICELIVE_ENDPOINT deve ser o endpoint do recurso Foundry (*.services.ai.azure.com) ou Azure OpenAI (*.openai.azure.com).",
         )
-    # GPT-Live 1.x usa a API Live v1 do Azure OpenAI, separada da rota
-    # Voice Live Realtime usada pelos modelos anteriores.
-    url = f"{endpoint.scheme}://{openai_host}/openai/v1/live/sessions"
+    realtime_api = settings.azure_voicelive_model.lower().startswith("gpt-realtime")
+    if realtime_api:
+        realtime_base_url = f"{endpoint.scheme}://{openai_host}/openai/v1/realtime"
+        url = f"{realtime_base_url}/calls"
+    else:
+        # Compatibilidade com deployments GPT-Live 1.x.
+        url = f"{endpoint.scheme}://{openai_host}/openai/v1/live/sessions"
     try:
         async with httpx.AsyncClient(timeout=30, verify=TLS_CONTEXT) as client:
             language_name = SUPPORTED_LANGUAGES[language]
-            instructions = f"{VOICE_LIVE_PROMPT}\nIdioma da interface: {language_name}. Use isso apenas como contexto auxiliar; identifique o idioma falado pelo usuário e responda nele."
+            instructions = f"{VOICE_LIVE_PROMPT}\nIdioma da interface: {language_name}. Use-o apenas como fallback se não conseguir identificar o idioma falado pelo usuário; a fala mais recente determina o idioma da resposta."
             if context_session:
                 try:
                     context = session_context(UUID(context_session))
@@ -121,25 +126,85 @@ async def create_offer(request: Request) -> Response:
                 if context:
                     history = "\n".join(f"{'Usuário' if item['role'] == 'user' else 'NEXO'}: {item['content']}" for item in context)
                     instructions += f"\n\nContexto anterior desta conversa, carregado do histórico salvo. Use-o para manter continuidade e não o repita sem necessidade:\n{history}"
-            result = await client.post(
-                url,
-                json={
-                    "session": {
-                        "model": settings.azure_voicelive_model,
-                        "instructions": instructions,
-                        "audio": {"output": {"voice": select_live_voice(language, settings.azure_voicelive_voice, settings.azure_voicelive_model)}},
-                        "delegation": {"type": "client"},
+            voice = select_live_voice(language, settings.azure_voicelive_voice, settings.azure_voicelive_model)
+            if realtime_api:
+                session = {
+                    "type": "realtime",
+                    "model": settings.azure_voicelive_model,
+                    "instructions": instructions,
+                    "output_modalities": ["audio"],
+                    "audio": {
+                        "input": {
+                            "turn_detection": {
+                                "type": "server_vad",
+                                "threshold": 0.5,
+                                "prefix_padding_ms": 300,
+                                "silence_duration_ms": 700,
+                                "create_response": True,
+                                "interrupt_response": True,
+                            },
+                        },
+                        "output": {"voice": voice},
                     },
-                    "transport": {"type": "webrtc", "sdp": offer},
-                },
-                headers={"api-key": settings.azure_voicelive_api_key, "Accept": "application/json"},
-            )
+                }
+                secret_result = await client.post(
+                    f"{realtime_base_url}/client_secrets",
+                    json={"session": session},
+                    headers={"api-key": settings.azure_voicelive_api_key, "Accept": "application/json"},
+                )
+                if secret_result.status_code != 200:
+                    detail = secret_result.text[:500].replace(settings.azure_voicelive_api_key, "[redacted]")
+                    LOGGER.warning(
+                        "Azure não emitiu token Realtime: model=%s status=%s host=%s body=%s",
+                        settings.azure_voicelive_model,
+                        secret_result.status_code,
+                        openai_host,
+                        detail,
+                    )
+                    raise HTTPException(
+                        status_code=502,
+                        detail="O Azure não conseguiu emitir o token temporário para a sessão Realtime.",
+                    )
+                try:
+                    ephemeral_token = secret_result.json()["value"]
+                    if not isinstance(ephemeral_token, str) or not ephemeral_token:
+                        raise ValueError("Token vazio")
+                except (ValueError, KeyError, TypeError) as error:
+                    LOGGER.warning("Azure retornou um token Realtime inválido.")
+                    raise HTTPException(
+                        status_code=502,
+                        detail="O Azure retornou um token temporário inválido para a sessão Realtime.",
+                    ) from error
+                result = await client.post(
+                    url,
+                    content=offer.encode("utf-8"),
+                    headers={
+                        "Authorization": f"Bearer {ephemeral_token}",
+                        "Content-Type": "application/sdp",
+                        "Accept": "application/sdp",
+                    },
+                )
+            else:
+                result = await client.post(
+                    url,
+                    json={
+                        "session": {
+                            "model": settings.azure_voicelive_model,
+                            "instructions": instructions,
+                            "audio": {"output": {"voice": voice}},
+                            "delegation": {"type": "client"},
+                        },
+                        "transport": {"type": "webrtc", "sdp": offer},
+                    },
+                    headers={"api-key": settings.azure_voicelive_api_key, "Accept": "application/json"},
+                )
     except httpx.HTTPError as error:
         raise HTTPException(status_code=502, detail="Não foi possível conectar ao Voice Live.") from error
     if result.status_code not in (200, 201):
         detail = result.text[:500].replace(settings.azure_voicelive_api_key, "[redacted]")
         LOGGER.warning(
-            "GPT-Live recusou a oferta: status=%s host=%s sdp_chars=%s audio=%s video=%s data=%s body=%s",
+            "Realtime recusou a oferta: model=%s status=%s host=%s sdp_chars=%s audio=%s video=%s data=%s body=%s",
+            settings.azure_voicelive_model,
             result.status_code,
             openai_host,
             len(offer),
@@ -151,12 +216,14 @@ async def create_offer(request: Request) -> Response:
         if result.status_code == 404:
             raise HTTPException(
                 status_code=502,
-                detail="A rota GPT-Live não foi encontrada neste recurso Azure OpenAI. Confirme o endpoint do recurso e se o deployment GPT-Live está disponível nele.",
+                detail="A rota Realtime não foi encontrada neste recurso Azure OpenAI. Confirme o endpoint e o deployment configurados.",
             )
-        raise HTTPException(status_code=502, detail="O Voice Live recusou a sessão WebRTC.")
+        raise HTTPException(status_code=502, detail="O Azure recusou a sessão Realtime WebRTC.")
     try:
-        answer = result.json()["transport"]["sdp"]
+        answer = result.text if realtime_api else result.json()["transport"]["sdp"]
+        if not answer.lstrip().startswith("v=0"):
+            raise ValueError("A resposta não contém um SDP válido.")
     except (ValueError, KeyError, TypeError) as error:
-        LOGGER.warning("GPT-Live retornou uma resposta sem SDP de transporte.")
+        LOGGER.warning("Realtime retornou uma resposta sem SDP de transporte.")
         raise HTTPException(status_code=502, detail="O GPT-Live retornou uma resposta inválida.") from error
     return Response(content=answer, media_type="application/sdp")
