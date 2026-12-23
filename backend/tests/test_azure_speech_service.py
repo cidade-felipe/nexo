@@ -21,8 +21,20 @@ def settings(**changes) -> Settings:
 def test_build_ssml_uses_robotic_preset_and_escapes_text():
     ssml = build_ssml('A < B & "seguro"', settings())
     assert 'name="pt-BR-AntonioNeural"' in ssml
-    assert 'pitch="-15%"' in ssml and 'range="-40%"' in ssml and 'rate="-5%"' in ssml
+    assert 'pitch="-20.6%"' in ssml and 'range="-61%"' in ssml and 'rate="-5%"' in ssml
     assert "A &lt; B &amp; &quot;seguro&quot;" in ssml
+
+
+def test_roboticity_zero_preserves_configured_prosody():
+    ssml = build_ssml("Olá", settings(azure_speech_roboticity=0))
+    assert 'pitch="-15%"' in ssml
+    assert 'range="-40%"' in ssml
+
+
+def test_roboticity_rejects_values_outside_supported_range():
+    with pytest.raises(SpeechServiceError) as caught:
+        build_ssml("Olá", settings(azure_speech_roboticity=101))
+    assert caught.value.code == "tts_invalid_roboticity"
 
 
 @pytest.mark.asyncio

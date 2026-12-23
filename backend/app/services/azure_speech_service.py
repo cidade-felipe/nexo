@@ -39,14 +39,27 @@ def build_ssml(text: str, settings: Settings, language: str | None = None) -> st
     values = (settings.azure_speech_pitch, settings.azure_speech_range, settings.azure_speech_rate)
     if not all(PROSODY_PATTERN.fullmatch(value) for value in values):
         raise SpeechServiceError("tts_invalid_prosody", "A prosódia configurada não é válida.", 500)
+    if not 0 <= settings.azure_speech_roboticity <= 100:
+        raise SpeechServiceError("tts_invalid_roboticity", "A intensidade robótica configurada não é válida.", 500)
+    # A prosódia continua ajustável pelas variáveis existentes. A intensidade
+    # acrescenta até 8 pontos de pitch e 30 pontos de redução da faixa tonal.
+    # Isso mantém o preset natural em 0 e deixa a fala mais uniforme em 100.
+    pitch = _apply_roboticity(settings.azure_speech_pitch, settings.azure_speech_roboticity, 8)
+    pitch_range = _apply_roboticity(settings.azure_speech_range, settings.azure_speech_roboticity, 30)
     escaped = html.escape(text, quote=True)
     return (
         f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
         f'xml:lang="{selected_language}">'
         f'<voice name="{selected_voice}">'
-        f'<prosody pitch="{settings.azure_speech_pitch}" range="{settings.azure_speech_range}" '
+        f'<prosody pitch="{pitch}" range="{pitch_range}" '
         f'rate="{settings.azure_speech_rate}">{escaped}</prosody></voice></speak>'
     )
+
+
+def _apply_roboticity(value: str, intensity: int, maximum_reduction: int) -> str:
+    base = float(value[:-1])
+    adjusted = base - maximum_reduction * intensity / 100
+    return f"{adjusted:g}%"
 
 
 class AzureSpeechService:

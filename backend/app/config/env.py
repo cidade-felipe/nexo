@@ -16,6 +16,7 @@ LOGGER = logging.getLogger(__name__)
 ROOT_DIR = Path(__file__).resolve().parents[3]
 ENV_PATH = ROOT_DIR / ".env"
 DEFAULT_PROSODY = {"pitch": "-15%", "range": "-40%", "rate": "-5%"}
+DEFAULT_SPEECH_ROBOTICITY = 70
 PROSODY_PATTERN = re.compile(r"^[+-]?\d+(?:\.\d+)?%$")
 PLACEHOLDER_MARKERS = (
     "sua_chave",
@@ -76,6 +77,7 @@ class Settings:
     port: int
     frontend_url: str
     azure_speech_enabled: bool = False
+    azure_speech_roboticity: int = DEFAULT_SPEECH_ROBOTICITY
     ai_timeout_seconds: float = 60.0
     speech_timeout_seconds: float = 30.0
     azure_voicelive_endpoint: str = ""
@@ -136,6 +138,17 @@ def _positive_int(name: str, default: int) -> int:
         return default
 
 
+def _bounded_int(name: str, default: int, minimum: int, maximum: int) -> int:
+    try:
+        value = int(os.getenv(name, str(default)))
+        if minimum <= value <= maximum:
+            return value
+    except ValueError:
+        pass
+    LOGGER.warning("Valor inválido em %s; usando %s.", name, default)
+    return default
+
+
 def _boolean(name: str, default: bool = False) -> bool:
     value = os.getenv(name)
     if value is None:
@@ -191,6 +204,7 @@ def get_settings() -> Settings:
         port=_positive_int("PORT", 3000),
         frontend_url=os.getenv("FRONTEND_URL", "http://localhost:5173").strip(),
         azure_speech_enabled=_boolean("AZURE_SPEECH_ENABLED"),
+        azure_speech_roboticity=_bounded_int("AZURE_SPEECH_ROBOTICITY", DEFAULT_SPEECH_ROBOTICITY, 0, 100),
         # As credenciais da conversa ao vivo são independentes das credenciais
         # de chat, mesmo quando ambos os serviços usam um endpoint OpenAI.
         azure_voicelive_endpoint=voicelive_endpoint,
