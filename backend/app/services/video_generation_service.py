@@ -55,7 +55,7 @@ class VideoGenerationService:
         payload: dict[str, object] = {
             "model": self.settings.azure_fal_video_model,
             "prompt": prompt,
-            "duration": 10,
+            "duration": "auto",
             "resolution": "1080p",
             # The Pro text route accepts only 16:9/9:16; auto is valid for
             # image-to-video, where the frame determines the aspect ratio.
