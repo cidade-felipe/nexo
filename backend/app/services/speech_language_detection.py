@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-import tempfile
+import io
 import threading
-from pathlib import Path
+import wave
 
 import azure.cognitiveservices.speech as speechsdk
 
@@ -27,11 +27,18 @@ class SpeechLanguageDetector:
         if len(wav_audio) < 44 or len(wav_audio) > 5_000_000 or wav_audio[:4] != b"RIFF" or wav_audio[8:12] != b"WAVE":
             raise ValueError("O áudio precisa ser um arquivo WAV válido de até 5 MB.")
         try:
-            return await asyncio.to_thread(self._detect_sync, wav_audio)
+            with wave.open(io.BytesIO(wav_audio), "rb") as wav_file:
+                if wav_file.getparams()[:4] != (1, 2, 16_000, wav_file.getnframes()):
+                    raise ValueError("O áudio precisa estar em PCM mono de 16 kHz.")
+                pcm_audio = wav_file.readframes(wav_file.getnframes())
+        except (wave.Error, EOFError) as error:
+            raise ValueError("O áudio precisa ser um arquivo WAV PCM válido.") from error
+        try:
+            return await asyncio.to_thread(self._detect_sync, pcm_audio)
         except Exception as error:
             raise SpeechLanguageDetectionError("O Azure Speech não conseguiu detectar o idioma desta fala.") from error
 
-    def _detect_sync(self, wav_audio: bytes) -> str | None:
+    def _detect_sync(self, pcm_audio: bytes) -> str | None:
         settings = self.settings
         endpoint = f"wss://{settings.azure_speech_region}.stt.speech.microsoft.com/speech/universal/v2"
         speech_config = speechsdk.SpeechConfig(subscription=settings.azure_speech_key, endpoint=endpoint)
@@ -43,16 +50,20 @@ class SpeechLanguageDetector:
             languages=list(SUPPORTED_LANGUAGES)
         )
 
-        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as audio_file:
-            audio_file.write(wav_audio)
-            audio_path = Path(audio_file.name)
-
         completed = threading.Event()
         detected: list[str] = []
         recognizer = None
+        audio_stream_closed = False
+        audio_stream = speechsdk.audio.PushAudioInputStream(
+            stream_format=speechsdk.audio.AudioStreamFormat(
+                samples_per_second=16_000,
+                bits_per_sample=16,
+                channels=1,
+            )
+        )
         try:
-            audio_config = speechsdk.audio.AudioConfig(filename=str(audio_path))
-            recognizer = speechsdk.SpeechRecognizer(
+            audio_config = speechsdk.audio.AudioConfig(stream=audio_stream)
+            recognizer = speechsdk.SourceLanguageRecognizer(
                 speech_config=speech_config,
                 audio_config=audio_config,
                 auto_detect_source_language_config=language_config,
@@ -71,13 +82,17 @@ class SpeechLanguageDetector:
             recognizer.session_stopped.connect(lambda _event: completed.set())
             recognizer.canceled.connect(lambda _event: completed.set())
             recognizer.start_continuous_recognition_async().get()
+            audio_stream.write(pcm_audio)
+            audio_stream.close()
+            audio_stream_closed = True
             completed.wait(timeout=10)
             recognizer.stop_continuous_recognition_async().get()
             return detected[0] if detected else None
         finally:
+            if not audio_stream_closed:
+                audio_stream.close()
             if recognizer is not None:
                 try:
                     recognizer.stop_continuous_recognition_async().get()
                 except Exception:
                     pass
-            audio_path.unlink(missing_ok=True)
