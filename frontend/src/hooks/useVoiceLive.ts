@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { VoiceLanguage } from "../i18n";
+import { completeChatQuestion } from "../services/chatApi";
 
 export type { VoiceLanguage } from "../i18n";
 
@@ -177,6 +178,9 @@ export function useVoiceLive(language: VoiceLanguage) {
   const dataChannelRef = useRef<RTCDataChannel | null>(null);
   const pendingImageRef = useRef<string | null>(null);
   const openingCaptureRef = useRef<AbortController | null>(null);
+  const delegationControllersRef = useRef(new Set<AbortController>());
+  const latestUserTranscriptRef = useRef("");
+  const latestUserTranscriptAtRef = useRef(0);
 
   const publishImage = useCallback(async (imageData: string) => {
     setImageStatus("sending");
@@ -317,6 +321,8 @@ export function useVoiceLive(language: VoiceLanguage) {
     attemptRef.current += 1;
     openingCaptureRef.current?.abort();
     openingCaptureRef.current = null;
+    delegationControllersRef.current.forEach((controller) => controller.abort());
+    delegationControllersRef.current.clear();
     sessionReadyRef.current = false;
     pcRef.current?.close();
     pcRef.current = null;
@@ -432,16 +438,71 @@ export function useVoiceLive(language: VoiceLanguage) {
       }
       const dataChannel = pc.createDataChannel("voice-live-events");
       dataChannelRef.current = dataChannel;
+      latestUserTranscriptRef.current = "";
+      latestUserTranscriptAtRef.current = 0;
       const transcriptBuffers: Record<"user" | "assistant", string> = { user: "", assistant: "" };
       const transcriptTimers: Partial<Record<"user" | "assistant", number>> = {};
+      const handledDelegations = new Set<string>();
       const flushTranscript = (role: "user" | "assistant", sourceItemId?: string) => {
         const content = transcriptBuffers[role].trim();
         transcriptBuffers[role] = "";
         if (content) void saveTranscript(role, sourceItemId || crypto.randomUUID(), content);
       };
+      const handleClientDelegation = async (delegationId: string) => {
+        const deadline = Date.now() + 3_000;
+        while (
+          Date.now() < deadline
+          && (!latestUserTranscriptRef.current.trim() || Date.now() - latestUserTranscriptAtRef.current < 600)
+        ) {
+          await new Promise((resolve) => window.setTimeout(resolve, 100));
+        }
+        const question = latestUserTranscriptRef.current.trim();
+        latestUserTranscriptRef.current = "";
+        if (attempt !== attemptRef.current || dataChannel.readyState !== "open") return;
+        if (!question) {
+          dataChannel.send(JSON.stringify({
+            type: "session.commentary.append",
+            event_id: crypto.randomUUID(),
+            delegation_id: delegationId,
+            content: "Não consegui identificar a pergunta. Pode repetir?",
+          }));
+          return;
+        }
+
+        const controller = new AbortController();
+        delegationControllersRef.current.add(controller);
+        try {
+          const answer = await completeChatQuestion(question, sessionLanguage, controller.signal);
+          if (controller.signal.aborted || attempt !== attemptRef.current || dataChannel.readyState !== "open") return;
+          dataChannel.send(JSON.stringify({
+            type: "session.commentary.append",
+            event_id: crypto.randomUUID(),
+            delegation_id: delegationId,
+            content: answer.slice(0, 1_400),
+          }));
+        } catch {
+          if (!controller.signal.aborted && attempt === attemptRef.current && dataChannel.readyState === "open") {
+            dataChannel.send(JSON.stringify({
+              type: "session.commentary.append",
+              event_id: crypto.randomUUID(),
+              delegation_id: delegationId,
+              content: "Não consegui formular uma resposta agora. Pode repetir a pergunta?",
+            }));
+          }
+        } finally {
+          delegationControllersRef.current.delete(controller);
+        }
+      };
       dataChannel.onmessage = (messageEvent) => {
         try {
-          const event = JSON.parse(messageEvent.data) as { type?: string; delta?: string; transcript?: string; item_id?: string; error?: { message?: string } };
+          const event = JSON.parse(messageEvent.data) as {
+            type?: string;
+            delta?: string;
+            transcript?: string;
+            item_id?: string;
+            error?: { message?: string };
+            delegation?: { id?: string; target?: string };
+          };
           if (event.type === "session.started" || event.type === "session.created") {
             sessionReadyRef.current = true;
             void (async () => {
@@ -457,12 +518,17 @@ export function useVoiceLive(language: VoiceLanguage) {
               } catch { setError("Não foi possível carregar as imagens salvas desta conversa."); }
             })();
           } else if (event.type === "session.input_transcript.delta" && event.delta) {
+            if (Date.now() - latestUserTranscriptAtRef.current > 3_000) latestUserTranscriptRef.current = "";
             transcriptBuffers.user += event.delta;
+            latestUserTranscriptRef.current += event.delta;
+            latestUserTranscriptAtRef.current = Date.now();
             window.clearTimeout(transcriptTimers.user);
             transcriptTimers.user = window.setTimeout(() => flushTranscript("user"), 900);
           } else if (event.type === "conversation.item.input_audio_transcription.completed" && event.transcript) {
             window.clearTimeout(transcriptTimers.user);
             transcriptBuffers.user = event.transcript;
+            latestUserTranscriptRef.current = event.transcript;
+            latestUserTranscriptAtRef.current = Date.now();
             flushTranscript("user", event.item_id);
           } else if (event.type === "session.output_transcript.delta" && event.delta) {
             transcriptBuffers.assistant += event.delta;
@@ -472,6 +538,12 @@ export function useVoiceLive(language: VoiceLanguage) {
             window.clearTimeout(transcriptTimers.assistant);
             transcriptBuffers.assistant = event.transcript;
             flushTranscript("assistant", event.item_id);
+          } else if (event.type === "session.delegation.created" && event.delegation?.target === "client" && event.delegation.id) {
+            const delegationId = event.delegation.id;
+            if (!handledDelegations.has(delegationId)) {
+              handledDelegations.add(delegationId);
+              void handleClientDelegation(delegationId);
+            }
           } else if (event.type === "error") {
             setError(event.error?.message ?? "O GPT-Live informou um erro na sessão.");
           }

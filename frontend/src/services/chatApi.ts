@@ -3,6 +3,24 @@ import type { VoiceLanguage } from "../i18n";
 
 export class ChatApiError extends Error {}
 
+export async function completeChatQuestion(question: string, language: VoiceLanguage, signal?: AbortSignal): Promise<string> {
+  let answer = "";
+  const prompt = `Responda diretamente e de forma concisa, como numa conversa falada. Se não souber, diga isso sem prometer pesquisar ou confirmar depois.\n\nPergunta: ${question}`;
+  await streamChat(
+    [{ id: crypto.randomUUID(), role: "user", content: prompt, status: "complete" }],
+    language,
+    (event) => {
+      if (event.type === "delta") answer += event.text;
+      else if (event.type === "done") answer = event.text || answer;
+      else throw new ChatApiError(event.message || event.code);
+    },
+    signal,
+  );
+  const normalized = answer.trim();
+  if (!normalized) throw new ChatApiError("empty_response");
+  return normalized;
+}
+
 const CHAT_STREAM_IDLE_TIMEOUT_MS = 75_000;
 
 export async function streamChat(
