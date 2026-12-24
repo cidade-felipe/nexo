@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { actionMenuLabels, getCopy, getImageCopy, getVideoCopy, type VoiceLanguage } from "../../i18n";
 
 interface MessageInputProps {
@@ -22,6 +22,16 @@ export function MessageInput({ onSend, onGenerateImage, onGenerateVideo, onImage
   const [actionsOpen, setActionsOpen] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    const maxHeight = 180;
+    textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
+    textarea.style.overflowY = textarea.scrollHeight > maxHeight ? "auto" : "hidden";
+  }, [value]);
 
   useEffect(() => {
     if (!actionsOpen) return;
@@ -92,6 +102,7 @@ export function MessageInput({ onSend, onGenerateImage, onGenerateVideo, onImage
       <form className="message-input" onSubmit={submit}>
         <label className="sr-only" htmlFor="message">{copy.messageLabel}</label>
         <textarea
+          ref={textareaRef}
           id="message"
           value={value}
           rows={1}
