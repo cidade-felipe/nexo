@@ -224,6 +224,40 @@ FILES: dict[str, str] = {
    "backend/tests/test_request_size_limit.py": _py_stub(
       "testar limite e replay dos corpos de requisição HTTP."
    ),
+   "scripts/criar_tabelas_postgres.py": (
+      "#!/usr/bin/env python3\n"
+      '"""Cria as tabelas de conversas no PostgreSQL configurado no .env da raiz.\n\n'
+      "Execute na raiz do projeto com:\n"
+      "    python scripts/criar_tabelas_postgres.py\n"
+      '"""\n\n'
+      "from __future__ import annotations\n\n"
+      "import sys\n"
+      "from pathlib import Path\n\n\n"
+      "PROJECT_ROOT = Path(__file__).resolve().parents[1]\n"
+      'BACKEND_DIR = PROJECT_ROOT / "backend"\n'
+      "sys.path.insert(0, str(BACKEND_DIR))\n\n"
+      "from app.services.voice_live_store import (  # noqa: E402\n"
+      "    DatabaseNotConfigured,\n"
+      "    DatabaseUnavailable,\n"
+      "    _connect,\n"
+      ")\n\n\n"
+      "def main() -> int:\n"
+      "    try:\n"
+      "        with _connect():\n"
+      "            pass\n"
+      "    except DatabaseNotConfigured:\n"
+      '        print("Configure DATABASE_HOST, DATABASE_NAME e DATABASE_USER "\n'
+      '              "(ou DATABASE_URL) no .env da raiz.")\n'
+      "        return 1\n"
+      "    except DatabaseUnavailable:\n"
+      '        print("Não foi possível conectar ao PostgreSQL ou criar as tabelas. "\n'
+      '              "Confira as configurações do .env e se o banco está acessível.")\n'
+      "        return 1\n\n"
+      '    print("Tabelas de conversas criadas ou já existentes no PostgreSQL.")\n'
+      "    return 0\n\n\n"
+      'if __name__ == "__main__":\n'
+      "    raise SystemExit(main())\n"
+   ),
    "requirements.txt": (
       "fastapi==0.168.4\n"
       "uvicorn[standard]==0.58.0\n"
