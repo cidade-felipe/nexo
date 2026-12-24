@@ -330,6 +330,12 @@ button { cursor: pointer; }
 .message-input:focus-within { border-color: rgba(var(--accent-rgb), .62); box-shadow: 0 16px 55px rgba(0, 0, 0, .48), 0 0 28px rgba(var(--accent-rgb), .1); }
 .message-input textarea { box-sizing: border-box; flex: 1; min-height: 44px; max-height: 180px; resize: none; overflow-y: hidden; padding: 10px 0; color: #e7fbff; border: 0; outline: 0; background: transparent; }
 .message-input textarea::placeholder { color: #4c6b74; }
+.message-input textarea { scrollbar-width: thin; scrollbar-color: rgba(var(--accent-rgb), .62) rgba(var(--accent-rgb), .07); }
+.message-input textarea::-webkit-scrollbar { width: 7px; }
+.message-input textarea::-webkit-scrollbar-track { margin: 5px 0; border-radius: 8px; background: rgba(var(--accent-rgb), .07); }
+.message-input textarea::-webkit-scrollbar-thumb { min-height: 28px; border: 1px solid rgba(var(--accent-rgb), .22); border-radius: 8px; background: rgba(var(--accent-rgb), .62); }
+.message-input textarea::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+.message-input textarea::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .message-input button { padding: 8px 20px; color: #031015; font-weight: 800; border: 0; border-radius: 5px; background: var(--accent); box-shadow: 0 0 22px rgba(var(--accent-rgb), .16); text-transform: uppercase; font-size: .7rem; letter-spacing: .08em; }
 .message-input .composer-actions { position: relative; flex: 0 0 48px; align-self: center; }
 .message-input .composer-actions-trigger,
