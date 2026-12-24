@@ -59,7 +59,12 @@ export function MessageInput({ onSend, onGenerateImage, onGenerateVideo, onImage
   };
 
   const createImage = async () => {
-    if (!value.trim() || isGenerating) return;
+    if (isGenerating) return;
+    if (!value.trim()) {
+      setActionsOpen(false);
+      textareaRef.current?.focus();
+      return;
+    }
     if (await onGenerateImage(value, imageData)) {
       setValue("");
       setImageData(undefined);
@@ -68,7 +73,12 @@ export function MessageInput({ onSend, onGenerateImage, onGenerateVideo, onImage
   };
 
   const createVideo = async () => {
-    if (!value.trim() || isGenerating) return;
+    if (isGenerating) return;
+    if (!value.trim()) {
+      setActionsOpen(false);
+      textareaRef.current?.focus();
+      return;
+    }
     if (await onGenerateVideo(value, imageData)) {
       setValue("");
       setImageData(undefined);
@@ -111,7 +121,7 @@ export function MessageInput({ onSend, onGenerateImage, onGenerateVideo, onImage
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
+              if (value.trim()) event.currentTarget.form?.requestSubmit();
             }
           }}
         />
@@ -139,11 +149,11 @@ export function MessageInput({ onSend, onGenerateImage, onGenerateVideo, onImage
                 accept="image/png,image/jpeg,image/webp"
                 onChange={handleFileSelected}
               />
-              <button type="button" className="composer-action-item" disabled={!value.trim() || isGenerating} onClick={() => void createImage()}>
+              <button type="button" className="composer-action-item" disabled={isGenerating} onClick={() => void createImage()}>
                 <span className="composer-action-icon" aria-hidden="true">✦</span>
                 <span>{imageData ? imageCopy.editImage : imageCopy.createImage}</span>
               </button>
-              <button type="button" className="composer-action-item" disabled={!value.trim() || isGenerating} onClick={() => void createVideo()}>
+              <button type="button" className="composer-action-item" disabled={isGenerating} onClick={() => void createVideo()}>
                 <span className="composer-action-icon" aria-hidden="true">▣</span>
                 <span>{videoCopy.createVideo}</span>
               </button>
