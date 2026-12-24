@@ -130,7 +130,7 @@ async def create_offer(request: Request) -> Response:
     try:
         async with httpx.AsyncClient(timeout=30, verify=TLS_CONTEXT) as client:
             language_name = SUPPORTED_LANGUAGES[language]
-            instructions = f"{VOICE_LIVE_PROMPT}\nIdioma de fallback: {language_name}. Na primeira resposta, use desde a primeira palavra o idioma detectado na fala mais recente do usuário. Se ele falou português, responda em português do Brasil, sem saudação inicial em inglês. Use o idioma de fallback somente quando não conseguir identificar a fala."
+            history_context = ""
             if context_session:
                 try:
                     context = session_context(UUID(context_session))
@@ -138,7 +138,13 @@ async def create_offer(request: Request) -> Response:
                     context = []
                 if context:
                     history = "\n".join(f"{'Usuário' if item['role'] == 'user' else 'NEXO'}: {item['content']}" for item in context)
-                    instructions += f"\n\nContexto anterior desta conversa, carregado do histórico salvo. Use-o para manter continuidade e não o repita sem necessidade:\n{history}"
+                    history_context = f"Contexto anterior desta conversa, carregado do histórico salvo. Use-o para manter continuidade e não o repita sem necessidade:\n{history}\n\n"
+            instructions = (
+                f"{history_context}{VOICE_LIVE_PROMPT}\n"
+                f"Idioma de fallback: {language_name}. Na primeira resposta, use desde a primeira palavra o idioma detectado na fala mais recente do usuário. "
+                "Se ele falou português, responda em português do Brasil, sem saudação inicial em inglês. "
+                "Use o idioma de fallback somente quando não conseguir identificar a fala."
+            )
             voice = select_live_voice(language, settings.azure_voicelive_voice, settings.azure_voicelive_model)
             if realtime_api:
                 session = {
