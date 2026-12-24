@@ -114,8 +114,9 @@ def test_first_postgres_connection_creates_all_conversation_tables(monkeypatch):
     monkeypatch.setattr(voice_live_store.psycopg, "connect", lambda **_kwargs: connection)
 
     assert voice_live_store._connect() is connection
-    assert len(statements) == 3
-    assert all("CREATE TABLE IF NOT EXISTS" in statement for statement in statements)
+    assert len(statements) == len(voice_live_store.SCHEMA_STATEMENTS)
+    assert any("CREATE TABLE IF NOT EXISTS user_memories" in statement for statement in statements)
+    assert any("CREATE TABLE IF NOT EXISTS nexo_users" in statement for statement in statements)
     assert commits == [True]
 
 
@@ -124,6 +125,18 @@ def test_connect_reports_missing_postgres_configuration(monkeypatch):
 
     with pytest.raises(voice_live_store.DatabaseNotConfigured):
         voice_live_store._connect()
+
+
+def test_relevant_memories_prioritize_matching_project_and_keep_identity(monkeypatch):
+    monkeypatch.setattr(voice_live_store, "list_memories", lambda _user_id="local": [
+        {"id": 1, "category": "project", "content": "Felipe está desenvolvendo o NEXO."},
+        {"id": 2, "category": "preference", "content": "Prefere respostas concisas."},
+        {"id": 3, "category": "identity", "content": "O usuário se chama Felipe."},
+    ])
+
+    result = voice_live_store.relevant_memories("Como está o desenvolvimento do Nexo?")
+
+    assert [item["id"] for item in result] == [1, 3]
 
 
 def test_database_url_is_supported_when_separate_fields_are_empty():

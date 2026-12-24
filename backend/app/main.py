@@ -9,6 +9,7 @@ from app.middleware.origin_check import OriginCheckMiddleware
 from app.middleware.request_size_limit import RequestBodyLimitMiddleware
 from app.routes.chat_routes import router as chat_router
 from app.routes.image_routes import router as image_router
+from app.routes.memory_routes import router as memory_router
 from app.routes.tts_routes import router as tts_router
 from app.routes.video_routes import router as video_router
 from app.routes.voicelive_routes import router as voicelive_router
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
     )
     application.include_router(chat_router)
     application.include_router(image_router)
+    application.include_router(memory_router)
     application.include_router(video_router)
     application.include_router(tts_router)
     application.include_router(voicelive_router)

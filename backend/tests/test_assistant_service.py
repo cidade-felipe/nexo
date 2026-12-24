@@ -44,6 +44,16 @@ def test_history_adds_personality_and_limits_messages():
     assert "Use this language from your very first words" in history[0]["content"]
 
 
+def test_history_adds_only_approved_memory_context_when_provided():
+    history = build_model_history(
+        [ChatMessage(role="user", content="Como prefere que eu te chame?")],
+        memories=[{"content": "O usuário prefere ser chamado de Felipe."}],
+    )
+
+    assert "Memórias pessoais aprovadas pelo usuário" in history[0]["content"]
+    assert "prefere ser chamado de Felipe" in history[0]["content"]
+
+
 def test_portuguese_message_overrides_english_interface_language():
     history = build_model_history([ChatMessage(role="user", content="Oi Nexo, tudo bem?")], language="en-US")
     assert "Response language for this turn: Brazilian Portuguese" in history[0]["content"]

@@ -8,6 +8,7 @@ import { VoiceToggle } from "../voice/VoiceToggle";
 import { MessageBubble } from "./MessageBubble";
 import { MessageInput } from "./MessageInput";
 import { MarkdownText } from "./MarkdownText";
+import { MemoryPanel } from "./MemoryPanel";
 import { LanguagePicker } from "../LanguagePicker";
 import type { VoiceLanguage } from "../../hooks/useVoiceLive";
 import type { LiveConversation, LiveImageStatus, LiveTranscriptMessage } from "../../hooks/useVoiceLive";
@@ -153,6 +154,7 @@ export function ChatWindow(props: ChatWindowProps) {
             </select>
           )}
         </div>
+        <MemoryPanel language={props.language} />
         <div className="history-list" ref={historyRef}>
           {props.messages.length === 0 && props.liveMessages.length === 0
             ? <p className="history-empty">{copy.noInteractions}</p>

@@ -1,10 +1,12 @@
-"""Persistência PostgreSQL das conversas ao vivo e imagens do NEXO."""
+"""Persistência PostgreSQL de usuário, conversas ao vivo, imagens e memória."""
 
 from __future__ import annotations
 
 import base64
 import binascii
 import logging
+import re
+import unicodedata
 from datetime import datetime, timezone
 from threading import Lock
 from typing import Any
@@ -29,11 +31,24 @@ class DatabaseUnavailable(RuntimeError):
 
 
 SCHEMA_STATEMENTS = (
+    """CREATE TABLE IF NOT EXISTS nexo_users (
+        id TEXT PRIMARY KEY,
+        display_name TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )""",
+    "INSERT INTO nexo_users (id, display_name, created_at) VALUES ('local', 'Felipe', CURRENT_TIMESTAMP::text) ON CONFLICT (id) DO NOTHING",
     """CREATE TABLE IF NOT EXISTS voice_sessions (
         id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL DEFAULT 'local' REFERENCES nexo_users(id) ON DELETE CASCADE,
         language TEXT NOT NULL,
         started_at TEXT NOT NULL
     )""",
+    "ALTER TABLE voice_sessions ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT 'local'",
+    """DO $$ BEGIN
+        ALTER TABLE voice_sessions ADD CONSTRAINT voice_sessions_user_id_fkey
+        FOREIGN KEY (user_id) REFERENCES nexo_users(id) ON DELETE CASCADE;
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END $$""",
     """CREATE TABLE IF NOT EXISTS voice_messages (
         id BIGSERIAL PRIMARY KEY,
         session_id TEXT NOT NULL REFERENCES voice_sessions(id) ON DELETE CASCADE,
@@ -50,6 +65,18 @@ SCHEMA_STATEMENTS = (
         image_data BYTEA NOT NULL,
         created_at TEXT NOT NULL
     )""",
+    """CREATE TABLE IF NOT EXISTS user_memories (
+        id BIGSERIAL PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES nexo_users(id) ON DELETE CASCADE,
+        category TEXT NOT NULL CHECK (category IN ('identity', 'preference', 'project', 'other')),
+        content TEXT NOT NULL CHECK (char_length(content) BETWEEN 1 AND 1200),
+        source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'conversation')),
+        source_session_id TEXT REFERENCES voice_sessions(id) ON DELETE SET NULL,
+        source_excerpt TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS user_memories_user_updated_idx ON user_memories (user_id, updated_at DESC)",
 )
 
 
@@ -99,6 +126,68 @@ def create_session(language: str) -> str:
             (session_id, language, datetime.now(timezone.utc).isoformat()),
         )
     return session_id
+
+
+def list_memories(user_id: str = "local") -> list[dict[str, object]]:
+    with _connect() as connection:
+        rows = connection.execute(
+            "SELECT id, category, content, source, source_session_id, source_excerpt, created_at, updated_at "
+            "FROM user_memories WHERE user_id = %s ORDER BY updated_at DESC, id DESC",
+            (user_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def create_memory(category: str, content: str, source_excerpt: str = "", source_session_id: str | None = None, user_id: str = "local") -> dict[str, object]:
+    now = datetime.now(timezone.utc).isoformat()
+    with _connect() as connection:
+        row = connection.execute(
+            "INSERT INTO user_memories (user_id, category, content, source, source_session_id, source_excerpt, created_at, updated_at) "
+            "VALUES (%s, %s, %s, 'manual', %s, %s, %s, %s) RETURNING id, category, content, source, source_session_id, source_excerpt, created_at, updated_at",
+            (user_id, category, content, source_session_id, source_excerpt, now, now),
+        ).fetchone()
+    if row is None:
+        raise DatabaseUnavailable("Não foi possível salvar a memória.")
+    return dict(row)
+
+
+def update_memory(memory_id: int, category: str, content: str, user_id: str = "local") -> dict[str, object] | None:
+    now = datetime.now(timezone.utc).isoformat()
+    with _connect() as connection:
+        row = connection.execute(
+            "UPDATE user_memories SET category = %s, content = %s, updated_at = %s "
+            "WHERE id = %s AND user_id = %s "
+            "RETURNING id, category, content, source, source_session_id, source_excerpt, created_at, updated_at",
+            (category, content, now, memory_id, user_id),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def delete_memory(memory_id: int, user_id: str = "local") -> bool:
+    with _connect() as connection:
+        cursor = connection.execute("DELETE FROM user_memories WHERE id = %s AND user_id = %s", (memory_id, user_id))
+    return cursor.rowcount > 0
+
+
+def relevant_memories(query: str, limit: int = 8, user_id: str = "local") -> list[dict[str, object]]:
+    memories = list_memories(user_id)
+    def terms(value: str) -> set[str]:
+        normalized = unicodedata.normalize("NFKD", value.casefold())
+        plain = "".join(character for character in normalized if not unicodedata.combining(character))
+        return set(re.findall(r"[a-z0-9]{3,}", plain))
+
+    words = terms(query)
+    ranked: list[tuple[int, int, dict[str, object]]] = []
+    for item in memories:
+        content = str(item["content"])
+        content_terms = terms(content)
+        score = len(words & content_terms)
+        if item["category"] == "identity" and score == 0:
+            score = 1
+        if score:
+            ranked.append((score, int(item["id"]), item))
+    ranked.sort(key=lambda row: (-row[0], -row[1]))
+    return [item for _, _, item in ranked[:max(1, min(limit, 12))]]
 
 
 def save_message(session_id: UUID, role: str, source_item_id: str, content: str) -> dict[str, object]:
