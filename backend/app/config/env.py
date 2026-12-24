@@ -93,6 +93,13 @@ class Settings:
     azure_fal_video_api_key: str = ""
     azure_fal_video_endpoint: str = ""
     azure_fal_video_model: str = "Fal-LTX-2.5-Pro"
+    database_url: str = ""
+    database_host: str = ""
+    database_port: int = 5432
+    database_name: str = ""
+    database_user: str = ""
+    database_password: str = ""
+    database_sslmode: str = "prefer"
 
     @property
     def ai_configured(self) -> bool:
@@ -136,6 +143,12 @@ class Settings:
             self.azure_fal_video_endpoint,
             self.azure_fal_video_model,
         ))
+
+    @property
+    def database_configured(self) -> bool:
+        if all(is_configured_value(value) for value in (self.database_host, self.database_name, self.database_user)):
+            return 1 <= self.database_port <= 65_535
+        return self.database_url.startswith(("postgres://", "postgresql://"))
 
 
 def _positive_int(name: str, default: int) -> int:
@@ -231,6 +244,13 @@ def get_settings() -> Settings:
         azure_fal_video_api_key=os.getenv("AZURE_FAL_VIDEO_API_KEY", "").strip(),
         azure_fal_video_endpoint=fal_endpoint,
         azure_fal_video_model=os.getenv("AZURE_FAL_VIDEO_MODEL", "Fal-LTX-2.5-Pro").strip(),
+        database_url=os.getenv("DATABASE_URL", "").strip(),
+        database_host=os.getenv("DATABASE_HOST", "").strip(),
+        database_port=_bounded_int("DATABASE_PORT", 5432, 1, 65_535),
+        database_name=os.getenv("DATABASE_NAME", "").strip(),
+        database_user=os.getenv("DATABASE_USER", "").strip(),
+        database_password=os.getenv("DATABASE_PASSWORD", ""),
+        database_sslmode=os.getenv("DATABASE_SSLMODE", "prefer").strip().lower(),
     )
 
 

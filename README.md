@@ -26,6 +26,8 @@ Para criar uma imagem, escreva a descrição no campo de mensagem e use o botão
 
 Para gerar vídeo, escreva uma descrição e use o botão **▶**; anexe também uma imagem para animá-la. O NEXO envia a requisição ao deployment Fal-LTX-2.5-Pro e reproduz o MP4 com o áudio sincronizado. Configure `AZURE_FAL_VIDEO_API_KEY`, `AZURE_FAL_VIDEO_ENDPOINT` (host do recurso Foundry) e `AZURE_FAL_VIDEO_MODEL` (nome do deployment). O padrão gera 6 segundos em 720p com áudio. O vídeo é retornado pelo backend como MP4 e não fica salvo após a sessão. A integração Fal no Foundry está em preview e envia os dados à infraestrutura operada pela Fal, fora das instalações Microsoft; revise os termos e requisitos de privacidade antes de enviar conteúdo sensível.
 
+As conversas ao vivo e imagens associadas são armazenadas em PostgreSQL. Preencha `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER` e `DATABASE_PASSWORD` no `.env` da raiz; `DATABASE_SSLMODE` controla TLS (`prefer` para instalação local, `require` para banco remoto). Os campos são enviados separadamente ao driver, então a senha pode conter `@`, `:`, `/` e outros caracteres sem escape de URL. Coloque a senha entre aspas no `.env` se ela tiver espaços ou `#`. Também é possível deixar os campos separados vazios e configurar `DATABASE_URL`. Crie o banco antes de iniciar o NEXO; as tabelas são criadas na primeira operação. O banco começa vazio; o arquivo SQLite antigo não é migrado nem usado.
+
 ## Instalação e execução
 
 No PowerShell, a partir da raiz:

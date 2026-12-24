@@ -156,6 +156,9 @@ FILES: dict[str, str] = {
    "backend/app/services/assistant_service.py": _py_stub(
       "orquestrar histórico, personalidade e resposta do chatbot."
    ),
+   "backend/app/services/voice_live_store.py": _py_stub(
+      "persistir sessões, mensagens e imagens em PostgreSQL."
+   ),
    "backend/app/services/image_generation_service.py": _py_stub(
       "integrar a geração de imagens com o deployment configurado."
    ),
@@ -231,6 +234,7 @@ FILES: dict[str, str] = {
       "pytest-asyncio==1.5.0\n"
       "httpx==0.29.0\n"
       "truststore==0.10.5\n"
+      "psycopg[binary]==3.3.11\n"
    ),
    # Raiz do projeto: um único par .env/.env.example, lido pelo backend.
    # O frontend não deve ler este arquivo, pois ele contém a chave da Azure.
@@ -256,6 +260,13 @@ FILES: dict[str, str] = {
       "AZURE_FAL_VIDEO_API_KEY=\n"
       "AZURE_FAL_VIDEO_ENDPOINT=\n"
       "AZURE_FAL_VIDEO_MODEL=Fal-LTX-2.5-Pro\n"
+      "DATABASE_HOST=localhost\n"
+      "DATABASE_PORT=5432\n"
+      "DATABASE_NAME=nexo\n"
+      "DATABASE_USER=postgres\n"
+      "DATABASE_PASSWORD=\n"
+      "DATABASE_SSLMODE=prefer\n"
+      "DATABASE_URL=\n"
       "OLLAMA_BASE_URL=http://localhost:11434/v1\n"
       "PORT=3000\n"
       "FRONTEND_URL=http://localhost:5173\n"
@@ -282,6 +293,13 @@ FILES: dict[str, str] = {
       "AZURE_FAL_VIDEO_API_KEY=sua_chave_de_api_do_foundry\n"
       "AZURE_FAL_VIDEO_ENDPOINT=https://seu-recurso.services.ai.azure.com\n"
       "AZURE_FAL_VIDEO_MODEL=Fal-LTX-2.5-Pro\n"
+      "DATABASE_HOST=localhost\n"
+      "DATABASE_PORT=5432\n"
+      "DATABASE_NAME=nexo\n"
+      "DATABASE_USER=postgres\n"
+      "DATABASE_PASSWORD=\n"
+      "DATABASE_SSLMODE=prefer\n"
+      "DATABASE_URL=\n"
       "OLLAMA_BASE_URL=http://localhost:11434/v1\n"
       "PORT=3000\n"
       "FRONTEND_URL=http://localhost:5173\n"

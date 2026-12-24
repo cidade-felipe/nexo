@@ -43,6 +43,7 @@ def create_app() -> FastAPI:
             "voiceLiveConfigured": settings.voicelive_configured,
             "voiceLiveModel": settings.azure_voicelive_model,
             "videoConfigured": settings.video_generation_configured,
+            "databaseConfigured": settings.database_configured,
         }
 
     return application
