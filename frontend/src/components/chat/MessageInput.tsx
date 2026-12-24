@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { getCopy, getImageCopy, getVideoCopy, type VoiceLanguage } from "../../i18n";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { actionMenuLabels, getCopy, getImageCopy, getVideoCopy, type VoiceLanguage } from "../../i18n";
 
 interface MessageInputProps {
   onSend: (message: string, imageData?: string) => void | Promise<void>;
@@ -15,9 +15,30 @@ export function MessageInput({ onSend, onGenerateImage, onGenerateVideo, onImage
   const copy = getCopy(language);
   const imageCopy = getImageCopy(language);
   const videoCopy = getVideoCopy(language);
+  const menuLabel = actionMenuLabels[language];
   const isGenerating = isGeneratingImage || isGeneratingVideo;
   const [value, setValue] = useState("");
   const [imageData, setImageData] = useState<string>();
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!actionsRef.current?.contains(event.target as Node)) setActionsOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setActionsOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [actionsOpen]);
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const text = value.trim();
@@ -26,20 +47,39 @@ export function MessageInput({ onSend, onGenerateImage, onGenerateVideo, onImage
     void onSend(text, imageData);
     setImageData(undefined);
   };
+
   const createImage = async () => {
     if (!value.trim() || isGenerating) return;
     if (await onGenerateImage(value, imageData)) {
       setValue("");
       setImageData(undefined);
+      setActionsOpen(false);
     }
   };
+
   const createVideo = async () => {
     if (!value.trim() || isGenerating) return;
     if (await onGenerateVideo(value, imageData)) {
       setValue("");
       setImageData(undefined);
+      setActionsOpen(false);
     }
   };
+
+  const handleFileSelected = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || file.size > 6_000_000) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const data = String(reader.result);
+      setImageData(data);
+      onImageSelected?.(data);
+    };
+    reader.readAsDataURL(file);
+    setActionsOpen(false);
+  };
+
   return (
     <div className="message-composer">
       {imageData && (
@@ -49,39 +89,58 @@ export function MessageInput({ onSend, onGenerateImage, onGenerateVideo, onImage
           <button type="button" aria-label={copy.removeImage} onClick={() => setImageData(undefined)}>×</button>
         </div>
       )}
-    <form className="message-input" onSubmit={submit}>
-      <label className="sr-only" htmlFor="message">{copy.messageLabel}</label>
-      <textarea
-        id="message"
-        value={value}
-        rows={1}
-        placeholder={copy.placeholder}
-        onChange={(event) => setValue(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }
-        }}
-      />
-      <label className="image-attach" title={copy.attachImage}>
-        <span aria-hidden="true">▧</span>
-        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (!file || file.size > 6_000_000) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            const data = String(reader.result);
-            setImageData(data);
-            onImageSelected?.(data);
-          };
-          reader.readAsDataURL(file);
-        }} />
-      </label>
-      <button type="button" className="image-generate-button" title={imageData ? imageCopy.editImage : imageCopy.createImage} aria-label={imageData ? imageCopy.editImage : imageCopy.createImage} disabled={!value.trim() || isGenerating} onClick={() => void createImage()}><span aria-hidden="true">{imageData ? "✎" : "✦"}</span></button>
-      <button type="button" className="video-generate-button" title={videoCopy.createVideo} aria-label={videoCopy.createVideo} disabled={!value.trim() || isGenerating} onClick={() => void createVideo()}><span aria-hidden="true">▶</span></button>
-      <button type="submit" disabled={!value.trim() || isGenerating}>{copy.send}</button>
-    </form>
+      <form className="message-input" onSubmit={submit}>
+        <label className="sr-only" htmlFor="message">{copy.messageLabel}</label>
+        <textarea
+          id="message"
+          value={value}
+          rows={1}
+          placeholder={copy.placeholder}
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+        />
+        <div className="composer-actions" ref={actionsRef}>
+          <button
+            type="button"
+            className="composer-actions-trigger"
+            aria-label={menuLabel}
+            aria-expanded={actionsOpen}
+            title={menuLabel}
+            onClick={() => setActionsOpen((open) => !open)}
+          >
+            <span aria-hidden="true">＋</span>
+          </button>
+          {actionsOpen && (
+            <div className="composer-actions-menu" role="group" aria-label={menuLabel}>
+              <button type="button" className="composer-action-item" onClick={() => fileInputRef.current?.click()}>
+                <span className="composer-action-icon" aria-hidden="true">↥</span>
+                <span>{copy.attachImage}</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                className="composer-file-input"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleFileSelected}
+              />
+              <button type="button" className="composer-action-item" disabled={!value.trim() || isGenerating} onClick={() => void createImage()}>
+                <span className="composer-action-icon" aria-hidden="true">✦</span>
+                <span>{imageData ? imageCopy.editImage : imageCopy.createImage}</span>
+              </button>
+              <button type="button" className="composer-action-item" disabled={!value.trim() || isGenerating} onClick={() => void createVideo()}>
+                <span className="composer-action-icon" aria-hidden="true">▣</span>
+                <span>{videoCopy.createVideo}</span>
+              </button>
+            </div>
+          )}
+        </div>
+        <button type="submit" disabled={!value.trim() || isGenerating}>{copy.send}</button>
+      </form>
     </div>
   );
 }

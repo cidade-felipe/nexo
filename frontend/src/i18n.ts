@@ -13,6 +13,19 @@ export const languageOptions = [
 
 export type VoiceLanguage = (typeof languageOptions)[number][0];
 
+export const actionMenuLabels: Record<VoiceLanguage, string> = {
+  "pt-BR": "Mais ações",
+  "en-US": "More actions",
+  "es-ES": "Más acciones",
+  "fr-FR": "Plus d’actions",
+  "de-DE": "Weitere Aktionen",
+  "ja-JP": "その他の操作",
+  "zh-CN": "更多操作",
+  "ko-KR": "추가 작업",
+  "tr-TR": "Diğer işlemler",
+  "ar-EG": "إجراءات أخرى",
+};
+
 const translations = {
   "pt-BR": {
     language: "Idioma da interface e da conversa", eyebrow: "ASSISTENTE COGNITIVO", online: "SISTEMAS ONLINE", transmitting: "TRANSMITINDO", processing: "PROCESSANDO", attention: "ATENÇÃO NECESSÁRIA",
